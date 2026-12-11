@@ -168,6 +168,10 @@ validate_and_renew_seal_token() {
     explicit_max_ttl=$(vault read -field=explicit_max_ttl auth/token/lookup-self) || fail "explicit max TTL lookup"
     token_type=$(vault read -field=type auth/token/lookup-self) || fail "token type lookup"
     policies=$(vault read -field=policies auth/token/lookup-self | tr -d "[],") || fail "policy lookup"
+    ttl=$(vault read -field=ttl auth/token/lookup-self 2>/dev/null || printf "unavailable")
+
+    printf "Token metadata (non-secret): renewable=%s period=%ss ttl=%ss orphan=%s explicit_max_ttl=%ss type=%s policies=%s\n" \
+      "$renewable" "$period" "$ttl" "$orphan" "$explicit_max_ttl" "$token_type" "$policies" >&2
 
     [ "$renewable" = "true" ] || fail "token is not renewable"
     [ "$orphan" = "true" ] || fail "token is not orphaned"
@@ -296,7 +300,7 @@ ensure_transit_seal_token() {
       IFS= read -r VAULT_TOKEN || exit 2
       export VAULT_TOKEN
       export VAULT_ADDR=http://127.0.0.1:8200
-      vault token create -orphan -display-name=primary-vault-autounseal -metadata=managed_by=bootstrap-infra -policy=autounseal -policy=default -period=24h -field=token
+      vault token create -orphan -renewable=true -type=service -display-name=primary-vault-autounseal -metadata=managed_by=bootstrap-infra -policy=autounseal -policy=default -period=24h -field=token
     '); then
       unset admin_token
       echo "Could not create a replacement token. Check the Transit administrator token and autounseal policy." >&2
@@ -304,12 +308,24 @@ ensure_transit_seal_token() {
     fi
 
     if ! validate_and_renew_seal_token "$new_token"; then
+      echo "Replacement token failed validation; revoking it because it was not installed." >&2
+      if transit_cli "$admin_token" vault token revoke "$new_token" >/dev/null 2>&1; then
+        echo "Uninstalled replacement token revoked."
+      else
+        echo "WARNING: automatic revocation failed. Review the primary-vault-autounseal token in Transit Vault." >&2
+      fi
       unset admin_token new_token
-      echo "Replacement token failed periodic-renewal or encrypt/decrypt checks; seal config was not changed." >&2
+      echo "Seal configuration was not changed." >&2
       return 1
     fi
 
     if ! write_seal_config "$new_token"; then
+      echo "Seal configuration update failed; revoking the uninstalled replacement token." >&2
+      if transit_cli "$admin_token" vault token revoke "$new_token" >/dev/null 2>&1; then
+        echo "Uninstalled replacement token revoked."
+      else
+        echo "WARNING: automatic revocation failed. Review the primary-vault-autounseal token in Transit Vault." >&2
+      fi
       unset admin_token new_token
       return 1
     fi
