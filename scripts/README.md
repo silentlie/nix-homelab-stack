@@ -7,7 +7,7 @@ bash -n scripts/bootstrap-infra.sh
 sudo bash scripts/bootstrap-infra.sh
 ```
 
-The script prompts directly through the Vault CLI for the distinct Transit Vault unseal keys required by the live threshold (currently two), only when Transit Vault is sealed. It waits for Primary Vault to auto-unseal, checks for successful Vault Agent authentication in the current container lifetime and validates the token through self-lookup without printing it. It checks the presence of expected rendered files and reports the status of configured infrastructure containers.
+The script prompts for the distinct Transit Vault unseal keys required by the live threshold (currently two), only when Transit Vault is sealed. Paste each key alone and press Enter; asterisks confirm input, Backspace edits it, and Ctrl+U clears it. The helper checks hex/base64 encoding locally and supplies the key to Vault through standard input, not a process argument. An encoding check does not establish that a key belongs to this Vault. It waits for Primary Vault to auto-unseal, checks for successful Vault Agent authentication in the current container lifetime and validates the token through self-lookup without printing it. It checks the presence of expected rendered files and reports the status of configured infrastructure containers.
 
 Before deploying the RoleID-only feature branch, use:
 
