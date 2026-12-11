@@ -17,7 +17,7 @@ After Transit Vault is unsealed, the script checks the configured Primary Vault 
 - The Transit seal also renews the periodic token automatically while Primary Vault is running. The tracked seal template explicitly sets `disable_renewal = "false"`.
 - If the configured token is expired, revoked, non-periodic, or cannot renew/use the Transit key, the script asks for a Transit Vault administrator token through a masked prompt. It creates an orphan periodic token with the existing `autounseal` policy and a 24-hour period.
 - The replacement token is tested for periodic renewal and encrypt/decrypt permissions before the script atomically replaces only the token field in the local seal config. It preserves the file owner and mode, explicitly enables automatic renewal, and restarts only the Primary Vault container to load the replacement.
-- The Transit administrator token and Shamir unseal keys are never written to disk or printed. The required Primary Vault seal token remains in the existing ignored seal config; keep that file protected and never commit it.
+- The Transit administrator token and Shamir unseal keys are never written to disk or printed. The administrator-token prompt also displays asterisks and supports Backspace and Ctrl+U; press Ctrl+C to cancel if the pasted value is wrong. The required Primary Vault seal token remains in the existing ignored seal config; keep that file protected and never commit it.
 
 The administrator token is only required when the existing seal token cannot be renewed. Normal recoveries should not require it. If the administrator token is unavailable, stop and use the documented Vault root-generation recovery process; do not reinitialise either Vault or rotate/delete the Transit encryption key.
 
