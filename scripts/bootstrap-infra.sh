@@ -163,9 +163,9 @@ validate_and_renew_seal_token() {
 
     vault token lookup >/dev/null 2>&1 || fail "token lookup/authentication"
     renewable=$(vault read -field=renewable auth/token/lookup-self) || fail "renewable lookup"
-    period_seconds=$(vault read -field=period auth/token/lookup-self) || fail "period lookup"
+    period=$(vault read -field=period auth/token/lookup-self) || fail "period lookup"
     orphan=$(vault read -field=orphan auth/token/lookup-self) || fail "orphan lookup"
-    explicit_max_ttl_seconds=$(vault read -field=explicit_max_ttl auth/token/lookup-self) || fail "explicit max TTL lookup"
+    explicit_max_ttl=$(vault read -field=explicit_max_ttl auth/token/lookup-self) || fail "explicit max TTL lookup"
     token_type=$(vault read -field=type auth/token/lookup-self) || fail "token type lookup"
     policies=$(vault read -field=policies auth/token/lookup-self | tr -d "[],") || fail "policy lookup"
 
