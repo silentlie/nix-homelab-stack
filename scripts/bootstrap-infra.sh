@@ -96,8 +96,10 @@ SEAL_CONFIG="$REPO_ROOT/docker-compose/infra/vault/primary/config/seal-transit.h
 # Prompt for an administrator token only if the configured seal token cannot
 # be renewed. Input is masked; the value is returned only to shell memory.
 read_masked_secret() (
-  local prompt="$1" value="" ch tty_state
+  local value="" ch tty_state prompt="$1"
   local LC_ALL=C
+  local rc=0
+  # Disable echo for the entire input operation, not just each read.
   tty_state=$(stty -g) || return 1
   trap 'stty "$tty_state" 2>/dev/null || true' EXIT
   trap 'exit 130' INT
@@ -110,15 +112,26 @@ read_masked_secret() (
       printf '\nInput cancelled.\n' >&2
       return 1
     fi
-    if [[ -z "$ch" ]]; then
-      break
-    fi
-    value+="$ch"
-    printf '*' >&2
+    case "$ch" in
+      ''|$'\r') break ;;
+      $'\177'|$'\b')
+        if [[ -n "$value" ]]; then
+          key="${value%?}"
+          printf '\b \b' >&2
+        fi ;;
+      $'\025')
+        while [[ -n "$value" ]]; do
+          key="${value%?}"
+          printf '\b \b' >&2
+        done ;;
+      $'\004') printf '\nInput cancelled.\n' >&2; return 1 ;;
+      *) value+="$ch"; printf '*' >&2 ;;
+    esac
   done
   printf '\n' >&2
   stty "$tty_state"
   trap - EXIT INT TERM HUP
+
   if [[ -z "$value" ]]; then
     printf 'Empty input is not accepted.\n' >&2
     return 1
