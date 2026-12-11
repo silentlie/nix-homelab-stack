@@ -218,9 +218,13 @@ write_seal_config() {
     echo "Expected exactly one token and one Transit seal block in $SEAL_CONFIG; no change made." >&2
     return 1
   fi
-  chmod --reference="$SEAL_CONFIG" "$tmp"
-  chown --reference="$SEAL_CONFIG" "$tmp"
-  mv -f -- "$tmp" "$SEAL_CONFIG"
+  if ! chown --reference="$SEAL_CONFIG" "$tmp" ||
+     ! chmod --reference="$SEAL_CONFIG" "$tmp" ||
+     ! mv -f -- "$tmp" "$SEAL_CONFIG"; then
+    rm -f -- "$tmp"
+    echo "Could not safely install the replacement seal config; original file is unchanged." >&2
+    return 1
+  fi
 }
 
 ensure_transit_seal_token() {
