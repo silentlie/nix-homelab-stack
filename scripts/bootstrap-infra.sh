@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Operator-run recovery for existing infrastructure containers. Operator
-# credentials are never persisted; the seal token lives in the existing ignored
-# root-protected seal config because Primary Vault must read it at startup.
+# Operator-run recovery for existing infrastructure containers. No credentials
+# are persisted by this script and no containers or networks are recreated.
 set +x # Never trace credential handling.
 set -euo pipefail
 
@@ -94,8 +93,8 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 SEAL_CONFIG="$REPO_ROOT/docker-compose/infra/vault/primary/config/seal-transit.hcl"
 
-# Read an administrative token only when the configured seal token is unusable.
-# Input is masked and the value is returned to command substitution, not echoed.
+# Prompt for an administrator token only if the configured seal token cannot
+# be renewed. Input is masked; the value is returned only to shell memory.
 read_masked_secret() (
   local prompt="$1" value="" ch tty_state
   local LC_ALL=C
@@ -111,524 +110,11 @@ read_masked_secret() (
       printf '\nInput cancelled.\n' >&2
       return 1
     fi
-    case "$ch" in
-      ''|
-docker info >/dev/null
-
-echo "=== Transit Vault ==="
-while true; do
-  state=$(vault_state vault-transit) || {
-    echo "Transit Vault unavailable or uninitialised; inspect its container." >&2
-    exit 1
-  }
-  case "$state" in
-    false) break ;;
-    true)
-      if [[ ! -t 0 || ! -t 1 ]]; then
-        echo "An interactive terminal is required to enter unseal keys." >&2
-        exit 1
-      fi
-      submit_unseal_key
-      ;;
-    *) echo "Unknown Transit Vault state." >&2; exit 1 ;;
-  esac
-done
-echo "Transit Vault is unsealed."
-
-echo "=== Checking Transit auto-unseal token ==="
-ensure_transit_seal_token
-
-echo "=== Waiting for Primary Vault ==="
-ready=false
-for ((i=0; i<120; i++)); do
-  if [[ "$(vault_state vault || true)" == false ]]; then
-    ready=true
-    break
-  fi
-  sleep 2
-done
-if [[ "$ready" != true ]]; then
-  echo "Primary Vault did not unseal within the polling window." >&2
-  echo "Inspect locally: docker logs --tail=80 vault" >&2
-  exit 1
-fi
-echo "Primary Vault is unsealed."
-
-if [[ "$mode" == --vault-only ]]; then
-  echo "Vault-only recovery completed."
-  exit 0
-fi
-
-echo "=== Verifying Vault Agent ==="
-authenticated=false
-for ((i=0; i<60; i++)); do
-  started=$(docker inspect --format '{{.State.StartedAt}}' vault-agent 2>/dev/null) || started=""
-  if [[ -n "$started" ]] &&
-     docker logs --since "$started" vault-agent 2>&1 |
-       grep -F 'authentication successful' >/dev/null &&
-     docker exec vault-agent sh -c '
-       export VAULT_ADDR=http://vault:8200
-       test -s /vault/file/token || exit 1
-       export VAULT_TOKEN="$(cat /vault/file/token)"
-       vault token lookup >/dev/null 2>&1
-     '; then
-    authenticated=true
-    break
-  fi
-  sleep 2
-done
-
-echo "=== Checking rendered files (presence only) ==="
-files_ok=true
-if ! docker exec vault-agent sh -c '
-  test -s /vault/file/postgres/999-postgres.sql &&
-  test -s /vault/file/postgres/postgres.env &&
-  test -s /vault/file/authentik/authentik.env &&
-  test -s /vault/file/vaultwarden/vaultwarden.env
-'; then
-  files_ok=false
-  echo "One or more expected rendered files are absent or empty." >&2
-else
-  echo "Expected rendered SQL and environment files are present (freshness not established)."
-fi
-
-echo "=== Container status ==="
-docker ps -a --format 'table {{.Names}}\t{{.Status}}'
-
-services_ok=true
-for service in vault-transit vault vault-agent technitium nginx nginx-reloader vault-agent-openssl postgres authentik authentik-worker vaultwarden traefik; do
-  status=$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$service" 2>/dev/null) || status="missing"
-  case "$status" in
-    'running healthy'|'running none') ;;
-    *) echo "Needs review: $service ($status)" >&2; services_ok=false ;;
-  esac
-done
-
-if [[ "$authenticated" != true ]]; then
-  echo "Vault Agent authentication could not be verified. Inspect Agent logs locally." >&2
-  exit 1
-fi
-echo "Vault Agent authentication and token self-lookup verified."
-
-if [[ "$files_ok" != true || "$services_ok" != true ]]; then
-  echo "Vault recovered, but dependent services or rendered files require review." >&2
-  exit 1
-fi
-echo "Recovery checks passed. Verify application endpoints separately."
-\r') break ;;
-      
-docker info >/dev/null
-
-echo "=== Transit Vault ==="
-while true; do
-  state=$(vault_state vault-transit) || {
-    echo "Transit Vault unavailable or uninitialised; inspect its container." >&2
-    exit 1
-  }
-  case "$state" in
-    false) break ;;
-    true)
-      if [[ ! -t 0 || ! -t 1 ]]; then
-        echo "An interactive terminal is required to enter unseal keys." >&2
-        exit 1
-      fi
-      submit_unseal_key
-      ;;
-    *) echo "Unknown Transit Vault state." >&2; exit 1 ;;
-  esac
-done
-echo "Transit Vault is unsealed."
-
-echo "=== Waiting for Primary Vault ==="
-ready=false
-for ((i=0; i<60; i++)); do
-  if [[ "$(vault_state vault || true)" == false ]]; then
-    ready=true
-    break
-  fi
-  sleep 2
-done
-if [[ "$ready" != true ]]; then
-  echo "Primary Vault did not unseal within the polling window." >&2
-  echo "Inspect locally: docker logs --tail=80 vault" >&2
-  exit 1
-fi
-echo "Primary Vault is unsealed."
-
-if [[ "$mode" == --vault-only ]]; then
-  echo "Vault-only recovery completed."
-  exit 0
-fi
-
-echo "=== Verifying Vault Agent ==="
-authenticated=false
-for ((i=0; i<60; i++)); do
-  started=$(docker inspect --format '{{.State.StartedAt}}' vault-agent 2>/dev/null) || started=""
-  if [[ -n "$started" ]] &&
-     docker logs --since "$started" vault-agent 2>&1 |
-       grep -F 'authentication successful' >/dev/null &&
-     docker exec vault-agent sh -c '
-       export VAULT_ADDR=http://vault:8200
-       test -s /vault/file/token || exit 1
-       export VAULT_TOKEN="$(cat /vault/file/token)"
-       vault token lookup >/dev/null 2>&1
-     '; then
-    authenticated=true
-    break
-  fi
-  sleep 2
-done
-
-echo "=== Checking rendered files (presence only) ==="
-files_ok=true
-if ! docker exec vault-agent sh -c '
-  test -s /vault/file/postgres/999-postgres.sql &&
-  test -s /vault/file/postgres/postgres.env &&
-  test -s /vault/file/authentik/authentik.env &&
-  test -s /vault/file/vaultwarden/vaultwarden.env
-'; then
-  files_ok=false
-  echo "One or more expected rendered files are absent or empty." >&2
-else
-  echo "Expected rendered SQL and environment files are present (freshness not established)."
-fi
-
-echo "=== Container status ==="
-docker ps -a --format 'table {{.Names}}\t{{.Status}}'
-
-services_ok=true
-for service in vault-transit vault vault-agent technitium nginx nginx-reloader vault-agent-openssl postgres authentik authentik-worker vaultwarden traefik; do
-  status=$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$service" 2>/dev/null) || status="missing"
-  case "$status" in
-    'running healthy'|'running none') ;;
-    *) echo "Needs review: $service ($status)" >&2; services_ok=false ;;
-  esac
-done
-
-if [[ "$authenticated" != true ]]; then
-  echo "Vault Agent authentication could not be verified. Inspect Agent logs locally." >&2
-  exit 1
-fi
-echo "Vault Agent authentication and token self-lookup verified."
-
-if [[ "$files_ok" != true || "$services_ok" != true ]]; then
-  echo "Vault recovered, but dependent services or rendered files require review." >&2
-  exit 1
-fi
-echo "Recovery checks passed. Verify application endpoints separately."
-\177'|
-docker info >/dev/null
-
-echo "=== Transit Vault ==="
-while true; do
-  state=$(vault_state vault-transit) || {
-    echo "Transit Vault unavailable or uninitialised; inspect its container." >&2
-    exit 1
-  }
-  case "$state" in
-    false) break ;;
-    true)
-      if [[ ! -t 0 || ! -t 1 ]]; then
-        echo "An interactive terminal is required to enter unseal keys." >&2
-        exit 1
-      fi
-      submit_unseal_key
-      ;;
-    *) echo "Unknown Transit Vault state." >&2; exit 1 ;;
-  esac
-done
-echo "Transit Vault is unsealed."
-
-echo "=== Waiting for Primary Vault ==="
-ready=false
-for ((i=0; i<60; i++)); do
-  if [[ "$(vault_state vault || true)" == false ]]; then
-    ready=true
-    break
-  fi
-  sleep 2
-done
-if [[ "$ready" != true ]]; then
-  echo "Primary Vault did not unseal within the polling window." >&2
-  echo "Inspect locally: docker logs --tail=80 vault" >&2
-  exit 1
-fi
-echo "Primary Vault is unsealed."
-
-if [[ "$mode" == --vault-only ]]; then
-  echo "Vault-only recovery completed."
-  exit 0
-fi
-
-echo "=== Verifying Vault Agent ==="
-authenticated=false
-for ((i=0; i<60; i++)); do
-  started=$(docker inspect --format '{{.State.StartedAt}}' vault-agent 2>/dev/null) || started=""
-  if [[ -n "$started" ]] &&
-     docker logs --since "$started" vault-agent 2>&1 |
-       grep -F 'authentication successful' >/dev/null &&
-     docker exec vault-agent sh -c '
-       export VAULT_ADDR=http://vault:8200
-       test -s /vault/file/token || exit 1
-       export VAULT_TOKEN="$(cat /vault/file/token)"
-       vault token lookup >/dev/null 2>&1
-     '; then
-    authenticated=true
-    break
-  fi
-  sleep 2
-done
-
-echo "=== Checking rendered files (presence only) ==="
-files_ok=true
-if ! docker exec vault-agent sh -c '
-  test -s /vault/file/postgres/999-postgres.sql &&
-  test -s /vault/file/postgres/postgres.env &&
-  test -s /vault/file/authentik/authentik.env &&
-  test -s /vault/file/vaultwarden/vaultwarden.env
-'; then
-  files_ok=false
-  echo "One or more expected rendered files are absent or empty." >&2
-else
-  echo "Expected rendered SQL and environment files are present (freshness not established)."
-fi
-
-echo "=== Container status ==="
-docker ps -a --format 'table {{.Names}}\t{{.Status}}'
-
-services_ok=true
-for service in vault-transit vault vault-agent technitium nginx nginx-reloader vault-agent-openssl postgres authentik authentik-worker vaultwarden traefik; do
-  status=$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$service" 2>/dev/null) || status="missing"
-  case "$status" in
-    'running healthy'|'running none') ;;
-    *) echo "Needs review: $service ($status)" >&2; services_ok=false ;;
-  esac
-done
-
-if [[ "$authenticated" != true ]]; then
-  echo "Vault Agent authentication could not be verified. Inspect Agent logs locally." >&2
-  exit 1
-fi
-echo "Vault Agent authentication and token self-lookup verified."
-
-if [[ "$files_ok" != true || "$services_ok" != true ]]; then
-  echo "Vault recovered, but dependent services or rendered files require review." >&2
-  exit 1
-fi
-echo "Recovery checks passed. Verify application endpoints separately."
-\b')
-        if [[ -n "$value" ]]; then
-          value="${value%?}"
-          printf '\b \b' >&2
-        fi ;;
-      
-docker info >/dev/null
-
-echo "=== Transit Vault ==="
-while true; do
-  state=$(vault_state vault-transit) || {
-    echo "Transit Vault unavailable or uninitialised; inspect its container." >&2
-    exit 1
-  }
-  case "$state" in
-    false) break ;;
-    true)
-      if [[ ! -t 0 || ! -t 1 ]]; then
-        echo "An interactive terminal is required to enter unseal keys." >&2
-        exit 1
-      fi
-      submit_unseal_key
-      ;;
-    *) echo "Unknown Transit Vault state." >&2; exit 1 ;;
-  esac
-done
-echo "Transit Vault is unsealed."
-
-echo "=== Waiting for Primary Vault ==="
-ready=false
-for ((i=0; i<60; i++)); do
-  if [[ "$(vault_state vault || true)" == false ]]; then
-    ready=true
-    break
-  fi
-  sleep 2
-done
-if [[ "$ready" != true ]]; then
-  echo "Primary Vault did not unseal within the polling window." >&2
-  echo "Inspect locally: docker logs --tail=80 vault" >&2
-  exit 1
-fi
-echo "Primary Vault is unsealed."
-
-if [[ "$mode" == --vault-only ]]; then
-  echo "Vault-only recovery completed."
-  exit 0
-fi
-
-echo "=== Verifying Vault Agent ==="
-authenticated=false
-for ((i=0; i<60; i++)); do
-  started=$(docker inspect --format '{{.State.StartedAt}}' vault-agent 2>/dev/null) || started=""
-  if [[ -n "$started" ]] &&
-     docker logs --since "$started" vault-agent 2>&1 |
-       grep -F 'authentication successful' >/dev/null &&
-     docker exec vault-agent sh -c '
-       export VAULT_ADDR=http://vault:8200
-       test -s /vault/file/token || exit 1
-       export VAULT_TOKEN="$(cat /vault/file/token)"
-       vault token lookup >/dev/null 2>&1
-     '; then
-    authenticated=true
-    break
-  fi
-  sleep 2
-done
-
-echo "=== Checking rendered files (presence only) ==="
-files_ok=true
-if ! docker exec vault-agent sh -c '
-  test -s /vault/file/postgres/999-postgres.sql &&
-  test -s /vault/file/postgres/postgres.env &&
-  test -s /vault/file/authentik/authentik.env &&
-  test -s /vault/file/vaultwarden/vaultwarden.env
-'; then
-  files_ok=false
-  echo "One or more expected rendered files are absent or empty." >&2
-else
-  echo "Expected rendered SQL and environment files are present (freshness not established)."
-fi
-
-echo "=== Container status ==="
-docker ps -a --format 'table {{.Names}}\t{{.Status}}'
-
-services_ok=true
-for service in vault-transit vault vault-agent technitium nginx nginx-reloader vault-agent-openssl postgres authentik authentik-worker vaultwarden traefik; do
-  status=$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$service" 2>/dev/null) || status="missing"
-  case "$status" in
-    'running healthy'|'running none') ;;
-    *) echo "Needs review: $service ($status)" >&2; services_ok=false ;;
-  esac
-done
-
-if [[ "$authenticated" != true ]]; then
-  echo "Vault Agent authentication could not be verified. Inspect Agent logs locally." >&2
-  exit 1
-fi
-echo "Vault Agent authentication and token self-lookup verified."
-
-if [[ "$files_ok" != true || "$services_ok" != true ]]; then
-  echo "Vault recovered, but dependent services or rendered files require review." >&2
-  exit 1
-fi
-echo "Recovery checks passed. Verify application endpoints separately."
-\025')
-        while [[ -n "$value" ]]; do
-          value="${value%?}"
-          printf '\b \b' >&2
-        done ;;
-      
-docker info >/dev/null
-
-echo "=== Transit Vault ==="
-while true; do
-  state=$(vault_state vault-transit) || {
-    echo "Transit Vault unavailable or uninitialised; inspect its container." >&2
-    exit 1
-  }
-  case "$state" in
-    false) break ;;
-    true)
-      if [[ ! -t 0 || ! -t 1 ]]; then
-        echo "An interactive terminal is required to enter unseal keys." >&2
-        exit 1
-      fi
-      submit_unseal_key
-      ;;
-    *) echo "Unknown Transit Vault state." >&2; exit 1 ;;
-  esac
-done
-echo "Transit Vault is unsealed."
-
-echo "=== Waiting for Primary Vault ==="
-ready=false
-for ((i=0; i<60; i++)); do
-  if [[ "$(vault_state vault || true)" == false ]]; then
-    ready=true
-    break
-  fi
-  sleep 2
-done
-if [[ "$ready" != true ]]; then
-  echo "Primary Vault did not unseal within the polling window." >&2
-  echo "Inspect locally: docker logs --tail=80 vault" >&2
-  exit 1
-fi
-echo "Primary Vault is unsealed."
-
-if [[ "$mode" == --vault-only ]]; then
-  echo "Vault-only recovery completed."
-  exit 0
-fi
-
-echo "=== Verifying Vault Agent ==="
-authenticated=false
-for ((i=0; i<60; i++)); do
-  started=$(docker inspect --format '{{.State.StartedAt}}' vault-agent 2>/dev/null) || started=""
-  if [[ -n "$started" ]] &&
-     docker logs --since "$started" vault-agent 2>&1 |
-       grep -F 'authentication successful' >/dev/null &&
-     docker exec vault-agent sh -c '
-       export VAULT_ADDR=http://vault:8200
-       test -s /vault/file/token || exit 1
-       export VAULT_TOKEN="$(cat /vault/file/token)"
-       vault token lookup >/dev/null 2>&1
-     '; then
-    authenticated=true
-    break
-  fi
-  sleep 2
-done
-
-echo "=== Checking rendered files (presence only) ==="
-files_ok=true
-if ! docker exec vault-agent sh -c '
-  test -s /vault/file/postgres/999-postgres.sql &&
-  test -s /vault/file/postgres/postgres.env &&
-  test -s /vault/file/authentik/authentik.env &&
-  test -s /vault/file/vaultwarden/vaultwarden.env
-'; then
-  files_ok=false
-  echo "One or more expected rendered files are absent or empty." >&2
-else
-  echo "Expected rendered SQL and environment files are present (freshness not established)."
-fi
-
-echo "=== Container status ==="
-docker ps -a --format 'table {{.Names}}\t{{.Status}}'
-
-services_ok=true
-for service in vault-transit vault vault-agent technitium nginx nginx-reloader vault-agent-openssl postgres authentik authentik-worker vaultwarden traefik; do
-  status=$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$service" 2>/dev/null) || status="missing"
-  case "$status" in
-    'running healthy'|'running none') ;;
-    *) echo "Needs review: $service ($status)" >&2; services_ok=false ;;
-  esac
-done
-
-if [[ "$authenticated" != true ]]; then
-  echo "Vault Agent authentication could not be verified. Inspect Agent logs locally." >&2
-  exit 1
-fi
-echo "Vault Agent authentication and token self-lookup verified."
-
-if [[ "$files_ok" != true || "$services_ok" != true ]]; then
-  echo "Vault recovered, but dependent services or rendered files require review." >&2
-  exit 1
-fi
-echo "Recovery checks passed. Verify application endpoints separately."
-\004') printf '\nInput cancelled.\n' >&2; return 1 ;;
-      *) value+="$ch"; printf '*' >&2 ;;
-    esac
+    if [[ -z "$ch" ]]; then
+      break
+    fi
+    value+="$ch"
+    printf '*' >&2
   done
   printf '\n' >&2
   stty "$tty_state"
@@ -640,7 +126,7 @@ echo "Recovery checks passed. Verify application endpoints separately."
   printf '%s' "$value"
 )
 
-# Supply the token over stdin. It is never included in docker/vault arguments.
+# Supply tokens over stdin. They are never included in docker/vault arguments.
 transit_cli() {
   local token="$1"
   shift
@@ -652,9 +138,8 @@ transit_cli() {
   ' sh "$@"
 }
 
-# A usable seal token must be periodic, renewable, and able to encrypt/decrypt.
-# Renewing here is an extra recovery check; the Transit seal also renews it
-# automatically while Primary Vault is running (disable_renewal=false).
+# Confirm the token is periodic/renewable, can use the existing Transit key,
+# and renew it now. The Transit seal also renews it automatically by default.
 validate_and_renew_seal_token() {
   transit_cli "$1" sh -c '
     set -eu
@@ -675,8 +160,8 @@ validate_and_renew_seal_token() {
   '
 }
 
-# Atomically replace only the token in the local, ignored seal config and
-# explicitly enable Vault's built-in periodic-token renewal.
+# Atomically replace only the token in the ignored local seal config. Preserve
+# its owner and mode, and explicitly enable Vault's built-in token renewal.
 write_seal_config() {
   local token="$1" tmp line token_count=0 renewal_count=0 block_closed=0
   if [[ ! -f "$SEAL_CONFIG" || -L "$SEAL_CONFIG" ]]; then
@@ -708,14 +193,13 @@ write_seal_config() {
     echo "Expected exactly one token and one Transit seal block in $SEAL_CONFIG; no change made." >&2
     return 1
   fi
-
   chmod --reference="$SEAL_CONFIG" "$tmp"
   chown --reference="$SEAL_CONFIG" "$tmp"
   mv -f -- "$tmp" "$SEAL_CONFIG"
 }
 
 ensure_transit_seal_token() {
-  local current_token="" admin_token="" new_token="" restart_primary=false
+  local current_token="" admin_token="" new_token="" restart_primary=false token_lines=0
 
   if [[ -f "$SEAL_CONFIG" && ! -L "$SEAL_CONFIG" ]]; then
     current_token=$(awk -F '"' '
@@ -725,8 +209,7 @@ ensure_transit_seal_token() {
   fi
 
   if [[ -n "$current_token" ]] && validate_and_renew_seal_token "$current_token" >/dev/null 2>&1; then
-    echo "Existing Transit auto-unseal token is valid, has the required permissions, and was renewed."
-    # If renewal had been explicitly disabled, correct the file and restart Primary Vault.
+    echo "Existing Transit auto-unseal token is valid, periodic, and has been renewed."
     if grep -Eq '^[[:space:]]*disable_renewal[[:space:]]*=[[:space:]]*"?true"?' "$SEAL_CONFIG"; then
       write_seal_config "$current_token"
       restart_primary=true
@@ -734,12 +217,16 @@ ensure_transit_seal_token() {
   else
     echo "Existing Transit auto-unseal token is invalid, non-periodic, or cannot renew."
     if [[ ! -t 0 || ! -t 1 ]]; then
-      echo "An interactive terminal is required to enter the Transit Vault administrator token." >&2
+      echo "An interactive terminal is required for the Transit Vault administrator token." >&2
       return 1
     fi
-    if [[ ! -f "$SEAL_CONFIG" || -L "$SEAL_CONFIG" ]] ||
-       ! grep -Eq '^[[:space:]]*token[[:space:]]*=' "$SEAL_CONFIG"; then
-      echo "Cannot safely locate the token field in $SEAL_CONFIG." >&2
+    if [[ ! -f "$SEAL_CONFIG" || -L "$SEAL_CONFIG" ]]; then
+      echo "Seal config is missing or is not a regular file: $SEAL_CONFIG" >&2
+      return 1
+    fi
+    token_lines=$(grep -Ec '^[[:space:]]*token[[:space:]]*=' "$SEAL_CONFIG" || true)
+    if [[ "$token_lines" != "1" ]]; then
+      echo "Expected exactly one token field in $SEAL_CONFIG; no change made." >&2
       return 1
     fi
 
@@ -753,17 +240,20 @@ ensure_transit_seal_token() {
       vault token create -orphan -policy=autounseal -period=24h -field=token
     '); then
       unset admin_token
-      echo "Could not create a replacement token. Check the Transit admin token and autounseal policy." >&2
+      echo "Could not create a replacement token. Check the Transit administrator token and autounseal policy." >&2
       return 1
     fi
 
     if ! validate_and_renew_seal_token "$new_token" >/dev/null 2>&1; then
       unset admin_token new_token
-      echo "Replacement token failed the periodic/renewal or encrypt/decrypt checks; seal config was not changed." >&2
+      echo "Replacement token failed periodic-renewal or encrypt/decrypt checks; seal config was not changed." >&2
       return 1
     fi
 
-    write_seal_config "$new_token"
+    if ! write_seal_config "$new_token"; then
+      unset admin_token new_token
+      return 1
+    fi
     unset admin_token new_token current_token
     echo "Replacement 24-hour orphan periodic token installed securely."
     restart_primary=true
@@ -772,6 +262,9 @@ ensure_transit_seal_token() {
   unset current_token
   if [[ "$restart_primary" == true ]]; then
     echo "Restarting Primary Vault to load the updated seal configuration."
+    docker restart vault >/dev/null
+  elif [[ "$(docker inspect --format '{{.State.Status}}' vault 2>/dev/null || true)" != "running" ]]; then
+    echo "Primary Vault is not running; restarting it to retry auto-unseal."
     docker restart vault >/dev/null
   fi
 }
@@ -799,9 +292,12 @@ while true; do
 done
 echo "Transit Vault is unsealed."
 
+echo "=== Checking Transit auto-unseal token ==="
+ensure_transit_seal_token
+
 echo "=== Waiting for Primary Vault ==="
 ready=false
-for ((i=0; i<60; i++)); do
+for ((i=0; i<120; i++)); do
   if [[ "$(vault_state vault || true)" == false ]]; then
     ready=true
     break
