@@ -19,6 +19,8 @@ After Transit Vault is unsealed, the script checks the configured Primary Vault 
 - The replacement token is tested for periodic renewal and encrypt/decrypt permissions before the script atomically replaces only the token field in the local seal config. It preserves the file owner and mode, explicitly enables automatic renewal, and restarts only the Primary Vault container to load the replacement.
 - The Transit administrator token and Shamir unseal keys are never written to disk or printed. The administrator-token prompt also displays asterisks and supports Backspace and Ctrl+U; press Ctrl+C to cancel if the pasted value is wrong. The required Primary Vault seal token remains in the existing ignored seal config; keep that file protected and never commit it.
 
+The tracked `autounseal` policy is kept in exact sync with the live Transit policy because the recovery helper refuses to create a replacement token when they differ. The current live policy grants encrypt/decrypt access and read access to the named Transit key. The extra `sys/health` stanza previously present in Git was not present in the live policy and is not required by the Transit seal; HashiCorp documents encrypt/decrypt permissions as the required seal permissions. Do not add policy permissions merely to silence the comparison check.
+
 The administrator token is only required when the existing seal token cannot be renewed. Normal recoveries should not require it. If the administrator token is unavailable, stop and use the documented Vault root-generation recovery process; do not reinitialise either Vault or rotate/delete the Transit encryption key.
 
 ## RoleID-only Agent migration
