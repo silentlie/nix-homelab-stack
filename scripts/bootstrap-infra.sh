@@ -30,10 +30,17 @@ vault_state() {
 }
 
 # Read a key with visible masking; send it via stdin, never process arguments.
-submit_unseal_key() {
-  local key="" ch
+submit_unseal_key() (
+  local key="" ch tty_state
   local LC_ALL=C
   local rc=0
+  # Disable echo for the entire input operation, not just each read.
+  tty_state=$(stty -g) || return 1
+  trap 'stty "$tty_state" 2>/dev/null || true' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+  stty -echo -icanon min 1 time 0
   printf 'Transit Vault unseal key (masked): ' >&2
   while true; do
     if ! IFS= read -r -s -n 1 ch; then
@@ -57,6 +64,8 @@ submit_unseal_key() {
     esac
   done
   printf '\n' >&2
+  stty "$tty_state"
+  trap - EXIT INT TERM HUP
 
   # Validate encoding only, not whether this is a genuine Vault share.
   if ! { { [[ "$key" =~ ^[0-9A-Fa-f]+$ ]] && (( ${#key} % 2 == 0 )); } ||
@@ -77,7 +86,7 @@ submit_unseal_key() {
     rc=$?
     [[ "$rc" == 2 ]] || return "$rc"
   }
-}
+)
 
 echo "=== Checking Docker ==="
 docker info >/dev/null
