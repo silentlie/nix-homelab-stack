@@ -156,10 +156,8 @@ transit_cli() {
 validate_and_renew_seal_token() {
   transit_cli "$1" sh -c '
     set -eu
-    vault token lookup >/dev/null
-    renewable=$(vault token lookup -field=renewable)
     fail() {
-      printf 'Token validation failed: %s\\n' "$1" >&2
+      printf "Token validation failed: %s\\n" "$1" >&2
       exit 1
     }
 
@@ -169,7 +167,7 @@ validate_and_renew_seal_token() {
     orphan=$(vault token lookup -field=orphan) || fail "orphan lookup"
     explicit_max_ttl_seconds=$(vault token lookup -field=explicit_max_ttl_seconds) || fail "explicit max TTL lookup"
     token_type=$(vault token lookup -field=type) || fail "token type lookup"
-    policies=$(vault token lookup -field=policies | tr -d '[],') || fail "policy lookup"
+    policies=$(vault token lookup -field=policies | tr -d "[],") || fail "policy lookup"
 
     [ "$renewable" = "true" ] || fail "token is not renewable"
     [ "$orphan" = "true" ] || fail "token is not orphaned"
