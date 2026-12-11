@@ -162,12 +162,12 @@ validate_and_renew_seal_token() {
     }
 
     vault token lookup >/dev/null 2>&1 || fail "token lookup/authentication"
-    renewable=$(vault token lookup -field=renewable) || fail "renewable lookup"
-    period_seconds=$(vault token lookup -field=period_seconds) || fail "period lookup"
-    orphan=$(vault token lookup -field=orphan) || fail "orphan lookup"
-    explicit_max_ttl_seconds=$(vault token lookup -field=explicit_max_ttl_seconds) || fail "explicit max TTL lookup"
-    token_type=$(vault token lookup -field=type) || fail "token type lookup"
-    policies=$(vault token lookup -field=policies | tr -d "[],") || fail "policy lookup"
+    renewable=$(vault read -field=renewable auth/token/lookup-self) || fail "renewable lookup"
+    period_seconds=$(vault read -field=period_seconds auth/token/lookup-self) || fail "period lookup"
+    orphan=$(vault read -field=orphan auth/token/lookup-self) || fail "orphan lookup"
+    explicit_max_ttl_seconds=$(vault read -field=explicit_max_ttl_seconds auth/token/lookup-self) || fail "explicit max TTL lookup"
+    token_type=$(vault read -field=type auth/token/lookup-self) || fail "token type lookup"
+    policies=$(vault read -field=policies auth/token/lookup-self | tr -d "[],") || fail "policy lookup"
 
     [ "$renewable" = "true" ] || fail "token is not renewable"
     [ "$orphan" = "true" ] || fail "token is not orphaned"
