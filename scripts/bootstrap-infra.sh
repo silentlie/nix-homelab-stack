@@ -116,12 +116,12 @@ read_masked_secret() (
       ''|$'\r') break ;;
       $'\177'|$'\b')
         if [[ -n "$value" ]]; then
-          key="${value%?}"
+          value="${value%?}"
           printf '\b \b' >&2
         fi ;;
       $'\025')
         while [[ -n "$value" ]]; do
-          key="${value%?}"
+          value="${value%?}"
           printf '\b \b' >&2
         done ;;
       $'\004') printf '\nInput cancelled.\n' >&2; return 1 ;;
