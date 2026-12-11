@@ -146,8 +146,12 @@ validate_and_renew_seal_token() {
     vault token lookup >/dev/null
     renewable=$(vault token lookup -field=renewable)
     period=$(vault token lookup -field=period)
+    orphan=$(vault token lookup -field=orphan)
+    explicit_max_ttl=$(vault token lookup -field=explicit_max_ttl)
     [ "$renewable" = "true" ]
-    [ -n "$period" ] && [ "$period" != "0" ] && [ "$period" != "0s" ]
+    [ "$orphan" = "true" ]
+    case "$period" in 24h|86400|86400s) ;; *) exit 1 ;; esac
+    case "$explicit_max_ttl" in ""|0|0s) ;; *) exit 1 ;; esac
 
     probe="aG9tZWxhYi1hdXRvdW5zZWFsLXByb2Jl"
     ciphertext=$(vault write -field=ciphertext \
