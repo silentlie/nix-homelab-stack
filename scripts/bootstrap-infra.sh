@@ -170,7 +170,7 @@ validate_and_renew_seal_token() {
     policies=$(vault read -field=policies auth/token/lookup-self | tr -d "[],") || fail "policy lookup"
     ttl=$(vault read -field=ttl auth/token/lookup-self 2>/dev/null || printf "unavailable")
 
-    printf "Token metadata (non-secret): renewable=%s period=%ss ttl=%ss orphan=%s explicit_max_ttl=%ss type=%s policies=%s\\n" \
+    printf "Token metadata (non-secret): renewable=%s period=%ss ttl=%ss orphan=%s explicit_max_ttl=%ss type=%s policies=%s\n" \
       "$renewable" "$period" "$ttl" "$orphan" "$explicit_max_ttl" "$token_type" "$policies" >&2
 
     [ "$renewable" = "true" ] || fail "token is not renewable"
