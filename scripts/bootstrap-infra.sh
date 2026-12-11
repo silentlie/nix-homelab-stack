@@ -88,6 +88,240 @@ submit_unseal_key() (
   }
 )
 
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+SEAL_CONFIG="$REPO_ROOT/docker-compose/infra/vault/primary/config/seal-transit.hcl"
+
+# Prompt for an administrator token only if the configured seal token cannot
+# be renewed. Input is masked; the value is returned only to shell memory.
+read_masked_secret() (
+  local value="" ch tty_state prompt="$1"
+  local LC_ALL=C
+  local rc=0
+  # Disable echo for the entire input operation, not just each read.
+  tty_state=$(stty -g) || return 1
+  trap 'stty "$tty_state" 2>/dev/null || true' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+  stty -echo -icanon min 1 time 0
+  printf '%s' "$prompt" >&2
+  while true; do
+    if ! IFS= read -r -s -n 1 ch; then
+      printf '\nInput cancelled.\n' >&2
+      return 1
+    fi
+    case "$ch" in
+      ''|$'\r') break ;;
+      $'\177'|$'\b')
+        if [[ -n "$value" ]]; then
+          value="${value%?}"
+          printf '\b \b' >&2
+        fi ;;
+      $'\025')
+        while [[ -n "$value" ]]; do
+          value="${value%?}"
+          printf '\b \b' >&2
+        done ;;
+      $'\004') printf '\nInput cancelled.\n' >&2; return 1 ;;
+      *) value+="$ch"; printf '*' >&2 ;;
+    esac
+  done
+  printf '\n' >&2
+  stty "$tty_state"
+  trap - EXIT INT TERM HUP
+
+  if [[ -z "$value" ]]; then
+    printf 'Empty input is not accepted.\n' >&2
+    return 1
+  fi
+  printf '%s' "$value"
+)
+
+# Supply tokens over stdin. They are never included in docker/vault arguments.
+transit_cli() {
+  local token="$1"
+  shift
+  printf '%s\n' "$token" | docker exec -i vault-transit sh -c '
+    IFS= read -r VAULT_TOKEN || exit 2
+    export VAULT_TOKEN
+    export VAULT_ADDR=http://127.0.0.1:8200
+    exec "$@"
+  ' sh "$@"
+}
+
+# Confirm the token is periodic/renewable, can use the existing Transit key,
+# and renew it now. The Transit seal also renews it automatically by default.
+validate_and_renew_seal_token() {
+  transit_cli "$1" sh -c '
+    set -eu
+    vault token lookup >/dev/null
+    renewable=$(vault token lookup -field=renewable)
+    period=$(vault token lookup -field=period)
+    orphan=$(vault token lookup -field=orphan)
+    explicit_max_ttl=$(vault token lookup -field=explicit_max_ttl)
+    token_type=$(vault token lookup -field=type)
+    policies=$(vault token lookup -field=policies | tr -d '[],')
+    [ "$renewable" = "true" ]
+    [ "$orphan" = "true" ]
+    [ "$token_type" = "service" ]
+    case "$period" in 24h|86400|86400s) ;; *) exit 1 ;; esac
+    case "$explicit_max_ttl" in ""|0|0s) ;; *) exit 1 ;; esac
+    case " $policies " in *" autounseal "*) ;; *) exit 1 ;; esac
+    case " $policies " in *" default "*) ;; *) exit 1 ;; esac
+    for policy in $policies; do
+      case "$policy" in autounseal|default) ;; *) exit 1 ;; esac
+    done
+
+    probe="aG9tZWxhYi1hdXRvdW5zZWFsLXByb2Jl"
+    ciphertext=$(vault write -field=ciphertext \
+      transit/encrypt/autounseal-key plaintext="$probe")
+    plaintext=$(vault write -field=plaintext \
+      transit/decrypt/autounseal-key ciphertext="$ciphertext")
+    [ "$plaintext" = "$probe" ]
+
+    vault token renew >/dev/null
+  '
+}
+
+# Atomically replace only the token in the ignored local seal config. Preserve
+# its owner and mode, and explicitly enable Vault's built-in token renewal.
+write_seal_config() {
+  local token="$1" tmp line token_count=0 renewal_count=0 block_closed=0
+  if [[ ! -f "$SEAL_CONFIG" || -L "$SEAL_CONFIG" ]]; then
+    echo "Seal config is missing or is not a regular file: $SEAL_CONFIG" >&2
+    return 1
+  fi
+  tmp=$(mktemp "${SEAL_CONFIG}.tmp.XXXXXX")
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    if [[ "$line" =~ ^[[:space:]]*token[[:space:]]*= ]]; then
+      token_count=$((token_count + 1))
+      printf '  token              = "%s"\n' "$token" >> "$tmp"
+    elif [[ "$line" =~ ^[[:space:]]*disable_renewal[[:space:]]*= ]]; then
+      renewal_count=$((renewal_count + 1))
+      printf '  disable_renewal    = "false"\n' >> "$tmp"
+    elif [[ "$line" =~ ^[[:space:]]*\}[[:space:]]*$ ]]; then
+      if (( renewal_count == 0 )); then
+        printf '  disable_renewal    = "false"\n' >> "$tmp"
+        renewal_count=1
+      fi
+      printf '%s\n' "$line" >> "$tmp"
+      block_closed=1
+    else
+      printf '%s\n' "$line" >> "$tmp"
+    fi
+  done < "$SEAL_CONFIG"
+
+  if (( token_count != 1 || renewal_count != 1 || block_closed != 1 )); then
+    rm -f -- "$tmp"
+    echo "Expected exactly one token and one Transit seal block in $SEAL_CONFIG; no change made." >&2
+    return 1
+  fi
+  if ! chown --reference="$SEAL_CONFIG" "$tmp" ||
+     ! chmod --reference="$SEAL_CONFIG" "$tmp" ||
+     ! mv -f -- "$tmp" "$SEAL_CONFIG"; then
+    rm -f -- "$tmp"
+    echo "Could not safely install the replacement seal config; original file is unchanged." >&2
+    return 1
+  fi
+}
+
+ensure_transit_seal_token() {
+  local current_token="" admin_token="" new_token="" restart_primary=false token_lines=0
+
+  if [[ -f "$SEAL_CONFIG" && ! -L "$SEAL_CONFIG" ]]; then
+    current_token=$(awk -F '"' '
+      /^[[:space:]]*token[[:space:]]*=/ { print $2; count++ }
+      END { if (count != 1) exit 1 }
+    ' "$SEAL_CONFIG") || current_token=""
+  fi
+
+  if [[ -n "$current_token" ]] && validate_and_renew_seal_token "$current_token" >/dev/null 2>&1; then
+    echo "Existing Transit auto-unseal token is valid, periodic, and has been renewed."
+    if grep -Eq '^[[:space:]]*disable_renewal[[:space:]]*=[[:space:]]*"?true"?' "$SEAL_CONFIG"; then
+      write_seal_config "$current_token"
+      restart_primary=true
+    fi
+  else
+    echo "Existing Transit auto-unseal token is invalid, non-periodic, or cannot renew."
+    if [[ ! -t 0 || ! -t 1 ]]; then
+      echo "An interactive terminal is required for the Transit Vault administrator token." >&2
+      return 1
+    fi
+    if [[ ! -f "$SEAL_CONFIG" || -L "$SEAL_CONFIG" ]]; then
+      echo "Seal config is missing or is not a regular file: $SEAL_CONFIG" >&2
+      return 1
+    fi
+    token_lines=$(grep -Ec '^[[:space:]]*token[[:space:]]*=' "$SEAL_CONFIG" || true)
+    if [[ "$token_lines" != "1" ]]; then
+      echo "Expected exactly one token field in $SEAL_CONFIG; no change made." >&2
+      return 1
+    fi
+
+    admin_token=$(read_masked_secret "Transit Vault administrator token (masked): ") || return 1
+    policy_file="$REPO_ROOT/docker-compose/transit/vault/transit/policies/autounseal.hcl"
+    if [[ ! -f "$policy_file" ]]; then
+      unset admin_token
+      echo "Tracked autounseal policy file is missing: $policy_file" >&2
+      return 1
+    fi
+    if ! live_policy=$(printf '%s\n' "$admin_token" | docker exec -i vault-transit sh -c '
+      IFS= read -r VAULT_TOKEN || exit 2
+      export VAULT_TOKEN
+      export VAULT_ADDR=http://127.0.0.1:8200
+      vault token lookup >/dev/null || exit 3
+      vault policy read autounseal
+    '); then
+      unset admin_token
+      echo "Could not authenticate to Transit Vault or read the autounseal policy." >&2
+      return 1
+    fi
+    expected_policy=$(< "$policy_file")
+    if [[ "$live_policy" != "$expected_policy" ]]; then
+      unset admin_token live_policy expected_policy
+      echo "Live Transit autounseal policy differs from the tracked policy; no token was created." >&2
+      echo "Review and reconcile the policy before retrying." >&2
+      return 1
+    fi
+    unset live_policy expected_policy
+
+    if ! new_token=$(printf '%s\n' "$admin_token" | docker exec -i vault-transit sh -c '
+      IFS= read -r VAULT_TOKEN || exit 2
+      export VAULT_TOKEN
+      export VAULT_ADDR=http://127.0.0.1:8200
+      vault token create -orphan -policy=autounseal -policy=default -period=24h -field=token
+    '); then
+      unset admin_token
+      echo "Could not create a replacement token. Check the Transit administrator token and autounseal policy." >&2
+      return 1
+    fi
+
+    if ! validate_and_renew_seal_token "$new_token" >/dev/null 2>&1; then
+      unset admin_token new_token
+      echo "Replacement token failed periodic-renewal or encrypt/decrypt checks; seal config was not changed." >&2
+      return 1
+    fi
+
+    if ! write_seal_config "$new_token"; then
+      unset admin_token new_token
+      return 1
+    fi
+    unset admin_token new_token current_token
+    echo "Replacement 24-hour orphan periodic token installed securely."
+    restart_primary=true
+  fi
+
+  unset current_token
+  if [[ "$restart_primary" == true ]]; then
+    echo "Restarting Primary Vault to load the updated seal configuration."
+    docker restart vault >/dev/null
+  elif [[ "$(docker inspect --format '{{.State.Status}}' vault 2>/dev/null || true)" != "running" ]]; then
+    echo "Primary Vault is not running; restarting it to retry auto-unseal."
+    docker restart vault >/dev/null
+  fi
+}
+
 echo "=== Checking Docker ==="
 docker info >/dev/null
 
@@ -111,9 +345,12 @@ while true; do
 done
 echo "Transit Vault is unsealed."
 
+echo "=== Checking Transit auto-unseal token ==="
+ensure_transit_seal_token
+
 echo "=== Waiting for Primary Vault ==="
 ready=false
-for ((i=0; i<60; i++)); do
+for ((i=0; i<120; i++)); do
   if [[ "$(vault_state vault || true)" == false ]]; then
     ready=true
     break

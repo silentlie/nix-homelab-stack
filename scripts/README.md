@@ -7,7 +7,21 @@ bash -n scripts/bootstrap-infra.sh
 sudo bash scripts/bootstrap-infra.sh
 ```
 
-The script prompts for the distinct Transit Vault unseal keys required by the live threshold (currently two), only when Transit Vault is sealed. Paste each key alone and press Enter; asterisks confirm input, Backspace edits it, and Ctrl+U clears it. The helper checks hex/base64 encoding locally and supplies the key to Vault through standard input, not a process argument. An encoding check does not establish that a key belongs to this Vault. It waits for Primary Vault to auto-unseal, checks for successful Vault Agent authentication in the current container lifetime and validates the token through self-lookup without printing it. It checks the presence of expected rendered files and reports the status of configured infrastructure containers.
+## Transit Vault and Primary Vault recovery
+
+The script prompts for the distinct Transit Vault Shamir unseal keys required by the live threshold (currently two), only when Transit Vault is sealed. Paste each key alone and press Enter; asterisks confirm input, Backspace edits it, and Ctrl+U clears it. The helper checks hex/base64 encoding locally and supplies each key to Vault through standard input, not a process argument.
+
+After Transit Vault is unsealed, the script checks the configured Primary Vault auto-unseal token in the ignored local file `docker-compose/infra/vault/primary/config/seal-transit.hcl`:
+
+- If the token is valid, periodic, renewable, and can encrypt/decrypt with the existing `autounseal-key`, the script renews it.
+- The Transit seal also renews the periodic token automatically while Primary Vault is running. The tracked seal template explicitly sets `disable_renewal = "false"`.
+- If the configured token is expired, revoked, non-periodic, or cannot renew/use the Transit key, the script asks for a Transit Vault administrator token through a masked prompt. It creates an orphan periodic token with the existing `autounseal` policy and a 24-hour period.
+- The replacement token is tested for periodic renewal and encrypt/decrypt permissions before the script atomically replaces only the token field in the local seal config. It preserves the file owner and mode, explicitly enables automatic renewal, and restarts only the Primary Vault container to load the replacement.
+- The Transit administrator token and Shamir unseal keys are never written to disk or printed. The administrator-token prompt also displays asterisks and supports Backspace and Ctrl+U; press Ctrl+C to cancel if the pasted value is wrong. The required Primary Vault seal token remains in the existing ignored seal config; keep that file protected and never commit it.
+
+The administrator token is only required when the existing seal token cannot be renewed. Normal recoveries should not require it. If the administrator token is unavailable, stop and use the documented Vault root-generation recovery process; do not reinitialise either Vault or rotate/delete the Transit encryption key.
+
+## RoleID-only Agent migration
 
 Before deploying the RoleID-only feature branch, use:
 
@@ -15,10 +29,12 @@ Before deploying the RoleID-only feature branch, use:
 sudo bash scripts/bootstrap-infra.sh --vault-only
 ```
 
-This stops after both Vault instances are unsealed and does not require an Agent SecretID. Use it to inspect the existing live AppRole and follow the migration in [AUTHENTICATION.md](../docker-compose/infra/vault/agent/AUTHENTICATION.md). Merely fetching or running the script does not apply that migration.
+This stops after Transit and Primary Vault are unsealed. It does not apply the live AppRole migration or recreate Docker networks. Use it to inspect the existing live AppRole and follow [AUTHENTICATION.md](../docker-compose/infra/vault/agent/AUTHENTICATION.md). Merely fetching the repository does not apply that migration.
 
-The helper does not initialise Vault, generate credentials, modify the live AppRole, change networks, recreate containers, upgrade images, or start intentionally stopped services. It exits nonzero if recovery checks fail. An absent configured container (including Traefik) is reported for review; do not create it automatically if it is intentionally undeployed.
+## Full recovery checks
 
-A healthy container or existing rendered file does not prove application readiness, certificate validity, or successful secret renewal. Check the relevant endpoints and logs locally. Never share unseal keys, tokens or rendered secrets.
+After the RoleID-only AppRole and Docker network migration has been deployed and validated, run normal mode. The script verifies Vault Agent authentication, token self-lookup, expected rendered-file presence, and reports container status. It does not start intentionally stopped services or recreate containers/networks. Missing or unhealthy containers require manual review; an absent configured container (including Traefik) may be intentionally undeployed.
 
-Run the normal mode after the RoleID-only migration has been deployed and validated. The script is an interactive operator tool, not an unattended startup service.
+A healthy container or existing rendered file does not prove application readiness, certificate validity, or successful secret renewal. Check relevant endpoints and logs locally. Never share unseal keys, tokens, or rendered secrets.
+
+The helper is an interactive operator tool, not an unattended startup service.
