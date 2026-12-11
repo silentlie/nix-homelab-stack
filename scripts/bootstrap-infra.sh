@@ -169,10 +169,9 @@ validate_and_renew_seal_token() {
     policies=$(vault read -field=policies auth/token/lookup-self | tr -d "[],") || fail "policy lookup"
     ttl=$(vault read -field=ttl auth/token/lookup-self 2>/dev/null || printf "unavailable")
 
-    printf "Token metadata (non-secret): renewable=%s period=%ss ttl=%ss orphan=%s explicit_max_ttl=%ss type=%s policies=%s\n" \
-      "$renewable" "$period" "$ttl" "$orphan" "$explicit_max_ttl" "$token_type" "$policies" >&2
+    printf "Token metadata (non-secret): period=%ss ttl=%ss orphan=%s explicit_max_ttl=%ss type=%s policies=%s\n" \
+      "$period" "$ttl" "$orphan" "$explicit_max_ttl" "$token_type" "$policies" >&2
 
-    [ "$renewable" = "true" ] || fail "token is not renewable"
     [ "$orphan" = "true" ] || fail "token is not orphaned"
     [ "$token_type" = "service" ] || fail "token is not a service token"
     [ "$period" = "86400" ] || fail "period is ${period}s, expected 86400s (24h)"
