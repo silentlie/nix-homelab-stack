@@ -161,10 +161,18 @@ validate_and_renew_seal_token() {
     period=$(vault token lookup -field=period)
     orphan=$(vault token lookup -field=orphan)
     explicit_max_ttl=$(vault token lookup -field=explicit_max_ttl)
+    token_type=$(vault token lookup -field=type)
+    policies=$(vault token lookup -field=policies | tr -d '[],')
     [ "$renewable" = "true" ]
     [ "$orphan" = "true" ]
+    [ "$token_type" = "service" ]
     case "$period" in 24h|86400|86400s) ;; *) exit 1 ;; esac
     case "$explicit_max_ttl" in ""|0|0s) ;; *) exit 1 ;; esac
+    case " $policies " in *" autounseal "*) ;; *) exit 1 ;; esac
+    case " $policies " in *" default "*) ;; *) exit 1 ;; esac
+    for policy in $policies; do
+      case "$policy" in autounseal|default) ;; *) exit 1 ;; esac
+    done
 
     probe="aG9tZWxhYi1hdXRvdW5zZWFsLXByb2Jl"
     ciphertext=$(vault write -field=ciphertext \
@@ -248,12 +256,36 @@ ensure_transit_seal_token() {
     fi
 
     admin_token=$(read_masked_secret "Transit Vault administrator token (masked): ") || return 1
-    if ! new_token=$(printf '%s\n' "$admin_token" | docker exec -i vault-transit sh -c '
+    policy_file="$REPO_ROOT/docker-compose/transit/vault/transit/policies/autounseal.hcl"
+    if [[ ! -f "$policy_file" ]]; then
+      unset admin_token
+      echo "Tracked autounseal policy file is missing: $policy_file" >&2
+      return 1
+    fi
+    if ! live_policy=$(printf '%s\n' "$admin_token" | docker exec -i vault-transit sh -c '
       IFS= read -r VAULT_TOKEN || exit 2
       export VAULT_TOKEN
       export VAULT_ADDR=http://127.0.0.1:8200
       vault token lookup >/dev/null || exit 3
-      vault policy read autounseal >/dev/null || exit 4
+      vault policy read autounseal
+    '); then
+      unset admin_token
+      echo "Could not authenticate to Transit Vault or read the autounseal policy." >&2
+      return 1
+    fi
+    expected_policy=$(< "$policy_file")
+    if [[ "$live_policy" != "$expected_policy" ]]; then
+      unset admin_token live_policy expected_policy
+      echo "Live Transit autounseal policy differs from the tracked policy; no token was created." >&2
+      echo "Review and reconcile the policy before retrying." >&2
+      return 1
+    fi
+    unset live_policy expected_policy
+
+    if ! new_token=$(printf '%s\n' "$admin_token" | docker exec -i vault-transit sh -c '
+      IFS= read -r VAULT_TOKEN || exit 2
+      export VAULT_TOKEN
+      export VAULT_ADDR=http://127.0.0.1:8200
       vault token create -orphan -policy=autounseal -period=24h -field=token
     '); then
       unset admin_token
