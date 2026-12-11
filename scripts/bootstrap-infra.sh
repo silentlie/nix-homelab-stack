@@ -151,8 +151,8 @@ transit_cli() {
   ' sh "$@"
 }
 
-# Confirm the token is periodic/renewable, can use the existing Transit key,
-# and renew it now. The Transit seal also renews it automatically by default.
+# Confirm periodic metadata and Transit permissions, then verify renewability
+# with an actual self-renewal rather than the response lease renewable field.
 validate_and_renew_seal_token() {
   transit_cli "$1" sh -c '
     set -eu
@@ -162,7 +162,6 @@ validate_and_renew_seal_token() {
     }
 
     vault token lookup >/dev/null 2>&1 || fail "token lookup/authentication"
-    renewable=$(vault read -field=renewable auth/token/lookup-self) || fail "renewable lookup"
     period=$(vault read -field=period auth/token/lookup-self) || fail "period lookup"
     orphan=$(vault read -field=orphan auth/token/lookup-self) || fail "orphan lookup"
     explicit_max_ttl=$(vault read -field=explicit_max_ttl auth/token/lookup-self) || fail "explicit max TTL lookup"
@@ -191,7 +190,8 @@ validate_and_renew_seal_token() {
       transit/decrypt/autounseal-key ciphertext="$ciphertext") || fail "Transit decrypt permission/key check"
     [ "$plaintext" = "$probe" ] || fail "Transit encrypt/decrypt round-trip mismatch"
 
-    vault token renew >/dev/null || fail "self-renewal permission"
+    vault token renew >/dev/null || fail "self-renewal test"
+    echo "Token renewability verified by successful self-renewal." >&2
   '
 }
 
