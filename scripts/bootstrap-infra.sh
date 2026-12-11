@@ -156,32 +156,38 @@ transit_cli() {
 validate_and_renew_seal_token() {
   transit_cli "$1" sh -c '
     set -eu
-    vault token lookup >/dev/null
-    renewable=$(vault token lookup -field=renewable)
-    period=$(vault token lookup -field=period)
-    orphan=$(vault token lookup -field=orphan)
-    explicit_max_ttl=$(vault token lookup -field=explicit_max_ttl)
-    token_type=$(vault token lookup -field=type)
-    policies=$(vault token lookup -field=policies | tr -d '[],')
-    [ "$renewable" = "true" ]
-    [ "$orphan" = "true" ]
-    [ "$token_type" = "service" ]
-    case "$period" in 24h|86400|86400s) ;; *) exit 1 ;; esac
-    case "$explicit_max_ttl" in ""|0|0s) ;; *) exit 1 ;; esac
-    case " $policies " in *" autounseal "*) ;; *) exit 1 ;; esac
-    case " $policies " in *" default "*) ;; *) exit 1 ;; esac
+    fail() {
+      printf "Token validation failed: %s\\n" "$1" >&2
+      exit 1
+    }
+
+    vault token lookup >/dev/null 2>&1 || fail "token lookup/authentication"
+    renewable=$(vault token lookup -field=renewable) || fail "renewable lookup"
+    period_seconds=$(vault token lookup -field=period_seconds) || fail "period lookup"
+    orphan=$(vault token lookup -field=orphan) || fail "orphan lookup"
+    explicit_max_ttl_seconds=$(vault token lookup -field=explicit_max_ttl_seconds) || fail "explicit max TTL lookup"
+    token_type=$(vault token lookup -field=type) || fail "token type lookup"
+    policies=$(vault token lookup -field=policies | tr -d "[],") || fail "policy lookup"
+
+    [ "$renewable" = "true" ] || fail "token is not renewable"
+    [ "$orphan" = "true" ] || fail "token is not orphaned"
+    [ "$token_type" = "service" ] || fail "token is not a service token"
+    [ "$period_seconds" = "86400" ] || fail "period is ${period_seconds}s, expected 86400s (24h)"
+    [ "$explicit_max_ttl_seconds" = "0" ] || fail "explicit maximum TTL is non-zero"
+    case " $policies " in *" autounseal "*) ;; *) fail "autounseal policy is missing" ;; esac
+    case " $policies " in *" default "*) ;; *) fail "default policy is missing" ;; esac
     for policy in $policies; do
-      case "$policy" in autounseal|default) ;; *) exit 1 ;; esac
+      case "$policy" in autounseal|default) ;; *) fail "unexpected policy is attached" ;; esac
     done
 
     probe="aG9tZWxhYi1hdXRvdW5zZWFsLXByb2Jl"
     ciphertext=$(vault write -field=ciphertext \
-      transit/encrypt/autounseal-key plaintext="$probe")
+      transit/encrypt/autounseal-key plaintext="$probe") || fail "Transit encrypt permission/key check"
     plaintext=$(vault write -field=plaintext \
-      transit/decrypt/autounseal-key ciphertext="$ciphertext")
-    [ "$plaintext" = "$probe" ]
+      transit/decrypt/autounseal-key ciphertext="$ciphertext") || fail "Transit decrypt permission/key check"
+    [ "$plaintext" = "$probe" ] || fail "Transit encrypt/decrypt round-trip mismatch"
 
-    vault token renew >/dev/null
+    vault token renew >/dev/null || fail "self-renewal permission"
   '
 }
 
@@ -290,14 +296,14 @@ ensure_transit_seal_token() {
       IFS= read -r VAULT_TOKEN || exit 2
       export VAULT_TOKEN
       export VAULT_ADDR=http://127.0.0.1:8200
-      vault token create -orphan -policy=autounseal -policy=default -period=24h -field=token
+      vault token create -orphan -display-name=primary-vault-autounseal -metadata=managed_by=bootstrap-infra -policy=autounseal -policy=default -period=24h -field=token
     '); then
       unset admin_token
       echo "Could not create a replacement token. Check the Transit administrator token and autounseal policy." >&2
       return 1
     fi
 
-    if ! validate_and_renew_seal_token "$new_token" >/dev/null 2>&1; then
+    if ! validate_and_renew_seal_token "$new_token"; then
       unset admin_token new_token
       echo "Replacement token failed periodic-renewal or encrypt/decrypt checks; seal config was not changed." >&2
       return 1
