@@ -157,7 +157,7 @@ validate_and_renew_seal_token() {
   transit_cli "$1" sh -c '
     set -eu
     fail() {
-      printf "Token validation failed: %s\\n" "$1" >&2
+      printf "Token validation failed: %s\n" "$1" >&2
       exit 1
     }
 
