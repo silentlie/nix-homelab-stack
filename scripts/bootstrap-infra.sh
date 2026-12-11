@@ -286,7 +286,7 @@ ensure_transit_seal_token() {
       IFS= read -r VAULT_TOKEN || exit 2
       export VAULT_TOKEN
       export VAULT_ADDR=http://127.0.0.1:8200
-      vault token create -orphan -policy=autounseal -period=24h -field=token
+      vault token create -orphan -policy=autounseal -policy=default -period=24h -field=token
     '); then
       unset admin_token
       echo "Could not create a replacement token. Check the Transit administrator token and autounseal policy." >&2
