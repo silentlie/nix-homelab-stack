@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Operator-run recovery for existing infrastructure containers. No credentials
 # are persisted by this script and no containers or networks are recreated.
+set +x # Never trace credential handling.
 set -euo pipefail
 
 mode="${1:-full}"
@@ -28,6 +29,65 @@ vault_state() {
   awk '$1 == "Sealed" && ($2 == "true" || $2 == "false") { print $2; found=1 } END { if (!found) exit 1 }' <<< "$output"
 }
 
+# Read a key with visible masking; send it via stdin, never process arguments.
+submit_unseal_key() (
+  local key="" ch tty_state
+  local LC_ALL=C
+  local rc=0
+  # Disable echo for the entire input operation, not just each read.
+  tty_state=$(stty -g) || return 1
+  trap 'stty "$tty_state" 2>/dev/null || true' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+  stty -echo -icanon min 1 time 0
+  printf 'Transit Vault unseal key (masked): ' >&2
+  while true; do
+    if ! IFS= read -r -s -n 1 ch; then
+      printf '\nInput cancelled.\n' >&2
+      return 1
+    fi
+    case "$ch" in
+      ''|$'\r') break ;;
+      $'\177'|$'\b')
+        if [[ -n "$key" ]]; then
+          key="${key%?}"
+          printf '\b \b' >&2
+        fi ;;
+      $'\025')
+        while [[ -n "$key" ]]; do
+          key="${key%?}"
+          printf '\b \b' >&2
+        done ;;
+      $'\004') printf '\nInput cancelled.\n' >&2; return 1 ;;
+      *) key+="$ch"; printf '*' >&2 ;;
+    esac
+  done
+  printf '\n' >&2
+  stty "$tty_state"
+  trap - EXIT INT TERM HUP
+
+  # Validate encoding only, not whether this is a genuine Vault share.
+  if ! { { [[ "$key" =~ ^[0-9A-Fa-f]+$ ]] && (( ${#key} % 2 == 0 )); } ||
+         { [[ "$key" =~ ^[A-Za-z0-9+/]+={0,2}$ ]] && (( ${#key} % 4 == 0 )); }; }; then
+    printf 'Invalid or empty key encoding. Paste only the key, without spaces or labels.\n' >&2
+    return 1
+  fi
+
+  # The unauthenticated sys/unseal endpoint accepts the key via stdin.
+  printf '%s' "$key" | docker exec -i vault-transit \
+    vault write sys/unseal key=- >/dev/null || rc=$?
+  unset key
+  if (( rc != 0 )); then
+    printf 'Vault rejected the unseal request; check the key and rerun.\n' >&2
+    return "$rc"
+  fi
+  docker exec vault-transit vault status || {
+    rc=$?
+    [[ "$rc" == 2 ]] || return "$rc"
+  }
+)
+
 echo "=== Checking Docker ==="
 docker info >/dev/null
 
@@ -44,8 +104,7 @@ while true; do
         echo "An interactive terminal is required to enter unseal keys." >&2
         exit 1
       fi
-      # Vault prompts directly for the key; no key is passed as an argument.
-      docker exec -it vault-transit vault operator unseal
+      submit_unseal_key
       ;;
     *) echo "Unknown Transit Vault state." >&2; exit 1 ;;
   esac
