@@ -163,17 +163,17 @@ validate_and_renew_seal_token() {
 
     vault token lookup >/dev/null 2>&1 || fail "token lookup/authentication"
     renewable=$(vault read -field=renewable auth/token/lookup-self) || fail "renewable lookup"
-    period_seconds=$(vault read -field=period_seconds auth/token/lookup-self) || fail "period lookup"
+    period_seconds=$(vault read -field=period auth/token/lookup-self) || fail "period lookup"
     orphan=$(vault read -field=orphan auth/token/lookup-self) || fail "orphan lookup"
-    explicit_max_ttl_seconds=$(vault read -field=explicit_max_ttl_seconds auth/token/lookup-self) || fail "explicit max TTL lookup"
+    explicit_max_ttl_seconds=$(vault read -field=explicit_max_ttl auth/token/lookup-self) || fail "explicit max TTL lookup"
     token_type=$(vault read -field=type auth/token/lookup-self) || fail "token type lookup"
     policies=$(vault read -field=policies auth/token/lookup-self | tr -d "[],") || fail "policy lookup"
 
     [ "$renewable" = "true" ] || fail "token is not renewable"
     [ "$orphan" = "true" ] || fail "token is not orphaned"
     [ "$token_type" = "service" ] || fail "token is not a service token"
-    [ "$period_seconds" = "86400" ] || fail "period is ${period_seconds}s, expected 86400s (24h)"
-    [ "$explicit_max_ttl_seconds" = "0" ] || fail "explicit maximum TTL is non-zero"
+    [ "$period" = "86400" ] || fail "period is ${period}s, expected 86400s (24h)"
+    [ "$explicit_max_ttl" = "0" ] || fail "explicit maximum TTL is ${explicit_max_ttl}s, expected 0"
     case " $policies " in *" autounseal "*) ;; *) fail "autounseal policy is missing" ;; esac
     case " $policies " in *" default "*) ;; *) fail "default policy is missing" ;; esac
     for policy in $policies; do
