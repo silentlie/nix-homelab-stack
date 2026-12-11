@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Operator-run recovery for existing infrastructure containers. No credentials
-# are persisted by this script and no containers or networks are recreated.
+# Operator-run recovery for existing infrastructure containers. Operator
+# credentials are never persisted; the seal token lives in the existing ignored
+# root-protected seal config because Primary Vault must read it at startup.
 set +x # Never trace credential handling.
 set -euo pipefail
 
