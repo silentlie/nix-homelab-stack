@@ -25,8 +25,8 @@ docker() {
       esac ;;
     logs)
       case "$scenario" in
-        healthy|stale-token) echo "authentication successful" ;;
-        recover|stale-token-recovery)
+        healthy|stale-token|stale-token-recovery) echo "authentication successful" ;;
+        recover)
           if [[ -f "$tmp/restarted" ]]; then echo "authentication successful"; fi ;;
         *) echo "error authenticating" ;;
       esac ;;
@@ -70,6 +70,7 @@ run_case recover 0 1
 run_case dns 1 0
 run_case persistent 1 1
 run_case stale-token 1 1
+run_case stale-token-recovery 0 1
 run_case no-auth-log 1 1
 run_case stopped 1 0
 run_case missing 1 0
