@@ -67,3 +67,33 @@ recover_vault_agent() {
   echo "Agent authentication not verified after one restart; inspect Agent logs locally." >&2
   return 1
 }
+
+# Authentication can finish before Docker's first successful health check.
+# Only wait for "starting"; never restart a container in this phase.
+wait_vault_agent_health() {
+  local i status remaining deadline=$((SECONDS + 60))
+  for ((i=0; i<=30; i++)); do
+    remaining=$((deadline - SECONDS))
+    if (( remaining <= 0 )); then break; fi
+    status=$(timeout "$((remaining < 3 ? remaining : 3))s" docker inspect \
+      --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' \
+      vault-agent 2>/dev/null) || status=unavailable
+    case "$status" in
+      'running healthy')
+        echo "Vault Agent Docker health check passed."
+        return 0 ;;
+      'running starting')
+        if (( i == 0 )); then
+          echo "Waiting up to 60 seconds for Vault Agent Docker health check..."
+        fi ;;
+      *)
+        echo "Vault Agent Docker health check requires review ($status)." >&2
+        return 1 ;;
+    esac
+    remaining=$((deadline - SECONDS))
+    if (( i == 30 || remaining <= 0 )); then break; fi
+    sleep "$((remaining < 2 ? remaining : 2))"
+  done
+  echo "Vault Agent Docker health check still starting after polling window; inspect locally." >&2
+  return 1
+}
