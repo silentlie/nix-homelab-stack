@@ -19,7 +19,9 @@ agent_auth_valid() {
     export VAULT_ADDR=http://vault:8200
     export VAULT_CLIENT_TIMEOUT=3s VAULT_MAX_RETRIES=0
     test -s /vault/file/token || exit 1
-    export VAULT_TOKEN="$(cat /vault/file/token)"
+    VAULT_TOKEN="$(cat /vault/file/token)" || exit 1
+    test -n "$VAULT_TOKEN" || exit 1
+    export VAULT_TOKEN
     vault token lookup >/dev/null 2>&1
   '
 }
