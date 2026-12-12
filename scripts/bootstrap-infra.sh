@@ -391,23 +391,16 @@ if [[ "$mode" == --vault-only ]]; then
 fi
 
 echo "=== Verifying Vault Agent ==="
+# shellcheck source=scripts/lib/vault-agent-recovery.sh
+source "$SCRIPT_DIR/lib/vault-agent-recovery.sh"
 authenticated=false
-for ((i=0; i<60; i++)); do
-  started=$(docker inspect --format '{{.State.StartedAt}}' vault-agent 2>/dev/null) || started=""
-  if [[ -n "$started" ]] &&
-     docker logs --since "$started" vault-agent 2>&1 |
-       grep -F 'authentication successful' >/dev/null &&
-     docker exec vault-agent sh -c '
-       export VAULT_ADDR=http://vault:8200
-       test -s /vault/file/token || exit 1
-       export VAULT_TOKEN="$(cat /vault/file/token)"
-       vault token lookup >/dev/null 2>&1
-     '; then
-    authenticated=true
-    break
+agent_health_ok=false
+if recover_vault_agent; then
+  authenticated=true
+  if wait_vault_agent_health; then
+    agent_health_ok=true
   fi
-  sleep 2
-done
+fi
 
 echo "=== Checking rendered files (presence only) ==="
 files_ok=true
@@ -441,7 +434,7 @@ if [[ "$authenticated" != true ]]; then
 fi
 echo "Vault Agent authentication and token self-lookup verified."
 
-if [[ "$files_ok" != true || "$services_ok" != true ]]; then
+if [[ "$files_ok" != true || "$services_ok" != true || "$agent_health_ok" != true ]]; then
   echo "Vault recovered, but dependent services or rendered files require review." >&2
   exit 1
 fi

@@ -35,7 +35,21 @@ This stops after Transit and Primary Vault are unsealed. It does not apply the l
 
 ## Full recovery checks
 
-After the RoleID-only AppRole and Docker network migration has been deployed and validated, run normal mode. The script verifies Vault Agent authentication, token self-lookup, expected rendered-file presence, and reports container status. It does not start intentionally stopped services or recreate containers/networks. Missing or unhealthy containers require manual review; an absent configured container (including Traefik) may be intentionally undeployed.
+After the RoleID-only AppRole and Docker network migration has been deployed and validated, run normal mode. After Primary Vault is unsealed, the script checks connectivity from the running Agent to `http://vault:8200`, then checks for a successful authentication log from the current Agent start and a valid token self-lookup. It preserves an already authenticated Agent; if connectivity works but authentication is not verified, it restarts the existing Agent once to reset authentication retry backoff, then polls again with progress messages. If connectivity fails, the Agent is stopped/missing, or authentication still fails after the restart, inspect locally rather than repeatedly restarting or changing the network.
+
+After authentication succeeds, the script allows up to 60 seconds for the Agent Docker health check to transition from `starting` to `healthy`. An unhealthy, absent, or timed-out health check requires review; this phase never restarts the Agent.
+
+The script checks expected rendered-file presence and reports container status separately. It does not start intentionally stopped services or recreate containers/networks. Missing or unhealthy containers require manual review; an absent configured container (including Traefik) may be intentionally undeployed. Vault recovery can succeed even when dependent services require review (the full check still exits nonzero).
+
+The Compose Agent health check additionally verifies token self-lookup against Primary Vault without printing the token. Updating the repository alone does not change the health check on an existing container: apply the Compose change deliberately when ready, then verify authentication again. The bootstrap helper itself works with the existing container and needs no recreation.
+
+Run the isolated recovery regression tests (no Docker daemon or secrets required):
+
+```sh
+bash -n scripts/bootstrap-infra.sh
+bash -n scripts/lib/vault-agent-recovery.sh
+bash scripts/tests/vault-agent-recovery.sh
+```
 
 A healthy container or existing rendered file does not prove application readiness, certificate validity, or successful secret renewal. Check relevant endpoints and logs locally. Never share unseal keys, tokens, or rendered secrets.
 

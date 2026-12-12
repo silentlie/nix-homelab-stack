@@ -202,8 +202,16 @@ services:
       - SETGID
       - SETUID
     healthcheck:
-      test: ["CMD-SHELL", "test -s /vault/file/postgres/999-postgres.sql"]
-      interval: 10s
+      test:
+        - CMD-SHELL
+        - >-
+          test -s /vault/file/postgres/999-postgres.sql &&
+          test -s /vault/file/token &&
+          export VAULT_ADDR=http://vault:8200 VAULT_CLIENT_TIMEOUT=3s VAULT_MAX_RETRIES=0 &&
+          VAULT_TOKEN="$$(cat /vault/file/token)" &&
+          test -n "$$VAULT_TOKEN" && export VAULT_TOKEN &&
+          vault token lookup >/dev/null 2>&1
+      interval: 30s
       timeout: 5s
       retries: 5
       start_period: 20s

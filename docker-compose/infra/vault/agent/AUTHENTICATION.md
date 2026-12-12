@@ -129,7 +129,7 @@ docker compose ps vault vault-agent
 docker compose logs --tail=100 vault-agent
 ```
 
-The Agent should authenticate without a SecretID file, write a new token to `/vault/file/token`, and render its configured templates. Its existing health check should become healthy when the PostgreSQL template is present.
+The Agent should authenticate without a SecretID file, write a new token to `/vault/file/token`, and render its configured templates. Its Compose health check requires the PostgreSQL template and a successful token self-lookup against Primary Vault. It does not establish the freshness of every rendered file.
 
 Tokens issued before the `token_bound_cidrs` change do not retroactively gain that restriction. If immediate revocation is required, capture the old token's accessor before recreating the Agent (this does not print the token):
 
