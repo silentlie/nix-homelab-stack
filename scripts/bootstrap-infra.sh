@@ -394,8 +394,12 @@ echo "=== Verifying Vault Agent ==="
 # shellcheck source=scripts/lib/vault-agent-recovery.sh
 source "$SCRIPT_DIR/lib/vault-agent-recovery.sh"
 authenticated=false
+agent_health_ok=false
 if recover_vault_agent; then
   authenticated=true
+  if wait_vault_agent_health; then
+    agent_health_ok=true
+  fi
 fi
 
 echo "=== Checking rendered files (presence only) ==="
@@ -430,7 +434,7 @@ if [[ "$authenticated" != true ]]; then
 fi
 echo "Vault Agent authentication and token self-lookup verified."
 
-if [[ "$files_ok" != true || "$services_ok" != true ]]; then
+if [[ "$files_ok" != true || "$services_ok" != true || "$agent_health_ok" != true ]]; then
   echo "Vault recovered, but dependent services or rendered files require review." >&2
   exit 1
 fi
