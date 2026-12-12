@@ -44,7 +44,8 @@ The Compose Agent health check additionally verifies token self-lookup against P
 Run the isolated recovery regression tests (no Docker daemon or secrets required):
 
 ```sh
-bash -n scripts/bootstrap-infra.sh scripts/lib/vault-agent-recovery.sh
+bash -n scripts/bootstrap-infra.sh
+bash -n scripts/lib/vault-agent-recovery.sh
 bash scripts/tests/vault-agent-recovery.sh
 ```
 
