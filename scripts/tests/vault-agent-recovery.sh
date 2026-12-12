@@ -14,6 +14,23 @@ docker() {
   case "$command" in
     inspect)
       case "$2" in
+        *State.Health*)
+          case "$scenario" in
+            health-healthy) echo "running healthy" ;;
+            health-settles)
+              if [[ -f "$tmp/health-seen" ]]; then
+                echo "running healthy"
+              else
+                touch "$tmp/health-seen"
+                echo "running starting"
+              fi ;;
+            health-starting) echo "running starting" ;;
+            health-unhealthy) echo "running unhealthy" ;;
+            health-stopped) echo "exited none" ;;
+            health-no-check) echo "running none" ;;
+            health-missing) return 1 ;;
+            *) return 99 ;;
+          esac ;;
         *State.Status*)
           case "$scenario" in
             stopped) echo exited ;;
@@ -75,3 +92,29 @@ run_case no-auth-log 1 1
 run_case stopped 1 0
 run_case missing 1 0
 run_case restart-fails 1 1
+
+run_health_case() {
+  scenario=$1
+  local expected_rc=$2 rc=0
+  rm -f "$tmp/health-seen" "$tmp/restarts"
+  : > "$tmp/restarts"
+  wait_vault_agent_health >"$tmp/output" 2>&1 || rc=$?
+  if [[ "$rc" != "$expected_rc" || -s "$tmp/restarts" ]]; then
+    cat "$tmp/output" >&2
+    printf 'FAIL %s: status=%s\n' "$scenario" "$rc" >&2
+    exit 1
+  fi
+  if [[ "$scenario" == health-settles && ! -f "$tmp/health-seen" ]]; then
+    echo "FAIL health-settles did not observe starting" >&2
+    exit 1
+  fi
+  printf 'PASS %s (status=%s, restarts=0)\n' "$scenario" "$rc"
+}
+
+run_health_case health-healthy 0
+run_health_case health-settles 0
+run_health_case health-starting 1
+run_health_case health-unhealthy 1
+run_health_case health-stopped 1
+run_health_case health-no-check 1
+run_health_case health-missing 1
