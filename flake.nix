@@ -6,6 +6,11 @@
   outputs =
     { self, nixpkgs }:
     {
+      nixosConfigurations.ai = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [ ./hosts/ai/configuration.nix ];
+      };
+
       nixosConfigurations.apps = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [ ./hosts/apps/configuration.nix ];
