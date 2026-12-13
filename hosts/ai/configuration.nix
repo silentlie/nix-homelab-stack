@@ -18,4 +18,19 @@
     };
     nameservers = [ "192.168.1.20" "192.168.1.21" ];
   };
+  boot.supportedFilesystems = [ "nfs" ];
+
+  fileSystems."/mnt/models" = {
+    device = "192.168.1.7:/mnt/tank/models";
+    fsType = "nfs";
+    options = [
+      "nfsvers=4.2"
+      "hard"
+      "_netdev"
+      "noauto"
+      "x-systemd.automount"
+      "nosuid"
+      "nodev"
+    ];
+  };
 }
