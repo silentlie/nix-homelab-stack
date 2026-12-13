@@ -119,3 +119,13 @@ template {
     max = "30s"
   }
 }
+
+template {
+  source      = "/vault/agent/templates/nginx/truenas.tpl"
+  destination = "/vault/file/certs/.truenas.rendered"
+  error_on_missing_key = true
+  wait {
+    min = "5s"
+    max = "30s"
+  }
+}
