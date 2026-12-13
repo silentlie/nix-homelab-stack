@@ -456,6 +456,9 @@ services:
 networks:
   homelab:
     driver: bridge
+    driver_opts:
+      # Stable interface name for the host firewall policy.
+      com.docker.network.bridge.name: br-infra-home
   transit:
     driver: bridge
     external: true
