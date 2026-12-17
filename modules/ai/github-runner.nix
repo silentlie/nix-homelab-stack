@@ -42,7 +42,6 @@ in
       python3
       jq
       findutils
-      util-linux
       procps
     ];
 
@@ -54,7 +53,7 @@ in
       ];
 
       # Do not expose the hard-mounted model share to workflow code. The
-      # status command uses mount-table data and local download logs only.
+      # status command reads local download logs only.
       InaccessiblePaths = [
         "/mnt/models"
       ];
