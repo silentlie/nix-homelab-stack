@@ -122,7 +122,8 @@ is clean and on main. The checkout commit is recorded with the job.
 The broker service runs under the admin UID to retain access to the existing
 admin-owned NFS files, but systemd masks the rest of /home and explicitly
 exposes only /home/admin/local-llm-lab and /home/admin/ai-lab. The checkout is
-read-only. The AI lab workspace is read-only except for results/ and registry/.
+read-only. The AI lab workspace is read-only except for results/lab/, results/lab-cache/,
+results/lab-downloads/ and registry/.
 The NFS model mount is read-only except for /mnt/models/gguf. The service has
 no capabilities or privilege escalation, uses private temporary storage and
 devices, and cannot access the Docker, Podman or system D-Bus sockets. Broker
