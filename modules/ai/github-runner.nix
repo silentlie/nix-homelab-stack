@@ -1,0 +1,71 @@
+{ pkgs, ... }:
+
+let
+  runnerUser = "llm-runner";
+in
+{
+  # The GitHub runner is deliberately unprivileged. It has no wheel, docker,
+  # or other supplementary groups.
+  users.groups.${runnerUser} = { };
+
+  users.users.${runnerUser} = {
+    isSystemUser = true;
+    group = runnerUser;
+    description = "Restricted GitHub Actions runner for local-llm-lab";
+    home = "/var/lib/llm-runner";
+    createHome = true;
+  };
+
+  # The runner sees only a read-only view of the existing benchmark workspace.
+  # ProtectHome remains enabled by the upstream NixOS GitHub runner module.
+  systemd.tmpfiles.rules = [
+    "d /var/lib/secrets 0700 root root - -"
+    "d /var/lib/llm-lab 0750 root ${runnerUser} - -"
+    "d /var/lib/llm-lab/ai-lab 0750 root ${runnerUser} - -"
+  ];
+
+  services.github-runners.ai-lab = {
+    enable = true;
+    url = "https://github.com/silentlie/local-llm-lab";
+    name = "ai-llm-lab";
+    tokenFile = "/var/lib/secrets/github-runner-token";
+
+    extraLabels = [
+      "ai-lab"
+      "nixos"
+    ];
+
+    user = runnerUser;
+    group = runnerUser;
+
+    extraPackages = with pkgs; [
+      python3
+      jq
+      findutils
+      util-linux
+      procps
+    ];
+
+    serviceOverrides = {
+      # Expose the existing benchmark state without exposing /home/admin.
+      # ProtectSystem=strict keeps this bind mount and the NFS model mount
+      # read-only inside the runner's mount namespace.
+      BindReadOnlyPaths = [
+        "/home/admin/ai-lab:/var/lib/llm-lab/ai-lab"
+      ];
+
+      # Keep the control-plane runner responsive and automatically recover
+      # if the listener exits unexpectedly.
+      CPUWeight = 10;
+      IOWeight = 10;
+      Restart = "always";
+      RestartSec = "15s";
+      TimeoutStopSec = "60s";
+    };
+  };
+
+  # Do not start a broken runner before its one-time registration token exists.
+  # The token is provisioned manually outside the Nix store.
+  systemd.services.github-runner-ai-lab.unitConfig.ConditionPathExists =
+    "/var/lib/secrets/github-runner-token";
+}

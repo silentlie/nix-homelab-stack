@@ -4,6 +4,7 @@
   imports = [
     ./hardware-configuration.nix
     ../../roles/prod.nix
+    ../../modules/ai/github-runner.nix
   ];
 
   networking = {
