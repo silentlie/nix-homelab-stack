@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
 let
   runnerUser = "llm-runner";
@@ -60,15 +60,18 @@ in
         "/mnt/models"
       ];
 
-      # Keep the control-plane runner responsive. Restart only after abnormal
-      # termination; the upstream module separately retries exit status 2.
+      # Keep the control-plane runner responsive.
       CPUWeight = 10;
       IOWeight = 10;
-      Restart = "on-abnormal";
       RestartSec = "15s";
       TimeoutStopSec = "60s";
     };
   };
+
+  # Override the upstream persistent-runner default (Restart=no). Keep this
+  # policy outside serviceOverrides so the NixOS option priority is explicit.
+  systemd.services.github-runner-ai-lab.serviceConfig.Restart =
+    lib.mkForce "on-abnormal";
 
   # Do not start a broken runner before its one-time registration token exists.
   # The token is provisioned manually outside the Nix store.
