@@ -16,8 +16,10 @@ in
     createHome = true;
   };
 
-  # The runner sees only a read-only view of the existing benchmark workspace.
-  # ProtectHome remains enabled by the upstream NixOS GitHub runner module.
+  # The full AI lab workspace is intentionally exposed to this trusted runner,
+  # but only through a read-only bind mount. Unix ownership, mode bits and ACLs
+  # continue to apply; this does not grant access to admin-only files.
+  # ProtectHome masks all other paths under /home, including /home/admin.
   systemd.tmpfiles.rules = [
     "d /var/lib/secrets 0700 root root - -"
     "d /var/lib/llm-lab 0750 root ${runnerUser} - -"
@@ -46,8 +48,8 @@ in
     ];
 
     serviceOverrides = {
-      # Expose the existing benchmark state without exposing /home/admin.
-      # The bind mount is read-only and lives outside the protected /home tree.
+      # Expose the entire workspace, including source, results, caches and
+      # registry data, as read-only. No other part of /home is exposed.
       ProtectHome = "tmpfs";
       ProtectSystem = "strict";
       BindReadOnlyPaths = [
