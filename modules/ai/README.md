@@ -1,0 +1,59 @@
+# AI Lab GitHub Runner
+
+The `ai` host runs a repository-scoped GitHub Actions runner for
+`silentlie/local-llm-lab`.
+
+## Security model
+
+- The runner uses the dedicated `llm-runner` system account.
+- It is not a member of `wheel` or `docker` and has no sudo rule.
+- The upstream NixOS `services.github-runners` module keeps its service
+  sandboxing defaults, including `ProtectHome` and `ProtectSystem=strict`.
+- The existing `/home/admin/ai-lab` workspace is exposed at
+  `/var/lib/llm-lab/ai-lab` as a read-only bind mount.
+- The model NFS mount is read-only inside the runner service's mount namespace.
+- The runner token is stored outside the Nix store at
+  `/var/lib/secrets/github-runner-token`.
+- The initial control workflow is read-only. Benchmark execution is a separate
+  follow-up and must use a dedicated, constrained job service rather than
+  granting the GitHub runner write access to the workspace or model share.
+
+Only trusted workflows from the private `local-llm-lab` repository should target
+the `ai-lab` label. Do not use this runner for pull-request workflows or
+untrusted repositories.
+
+## Initial registration
+
+1. In the private `local-llm-lab` repository, open **Settings → Actions →
+   Runners → New self-hosted runner** and obtain a repository registration token.
+2. On the AI host, create the secret directory if it does not already exist:
+
+   ```sh
+   sudo install -d -m 0700 /var/lib/secrets
+   ```
+
+3. Enter the one-hour registration token without putting it in shell history:
+
+   ```sh
+   sudo bash -c 'read -rsp "GitHub runner registration token: " token; printf "\\n"; umask 077; printf "%s" "$token" > /var/lib/secrets/github-runner-token; unset token'
+   ```
+
+4. Start the runner:
+
+   ```sh
+   sudo systemctl start github-runner-ai-lab.service
+   sudo systemctl status github-runner-ai-lab.service
+   ```
+
+5. Confirm that `ai-llm-lab` appears online in the repository's Actions
+   runner settings.
+
+The registration token expires after one hour. The NixOS runner module stores
+its configured state under `/var/lib/github-runner/ai-lab`; it does not need
+the registration token again for an ordinary restart while the runner
+configuration remains unchanged. If the runner must be re-registered or its
+registration settings change, obtain a fresh token and replace the file before
+restarting the service.
+
+The systemd unit has a `ConditionPathExists` guard, so the runner is not
+started before the token file has been provisioned.
