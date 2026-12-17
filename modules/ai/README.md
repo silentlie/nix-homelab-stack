@@ -8,7 +8,7 @@ The `ai` host runs a repository-scoped GitHub Actions runner for
 - The runner uses the dedicated `llm-runner` system account.
 - It is not a member of `wheel` or `docker` and has no sudo rule.
 - The upstream NixOS `services.github-runners` module keeps its service
-  sandboxing defaults, including `ProtectHome` and `ProtectSystem=strict`.
+  sandboxing defaults, including `ProtectHome=tmpfs` and `ProtectSystem=strict`.
 - The existing `/home/admin/ai-lab` workspace is exposed at
   `/var/lib/llm-lab/ai-lab` as a read-only bind mount.
 - The `/mnt/models` NFS path is inaccessible inside the runner service.

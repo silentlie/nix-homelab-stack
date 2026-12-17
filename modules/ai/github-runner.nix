@@ -48,6 +48,8 @@ in
     serviceOverrides = {
       # Expose the existing benchmark state without exposing /home/admin.
       # The bind mount is read-only and lives outside the protected /home tree.
+      ProtectHome = "tmpfs";
+      ProtectSystem = "strict";
       BindReadOnlyPaths = [
         "/home/admin/ai-lab:/var/lib/llm-lab/ai-lab"
       ];
