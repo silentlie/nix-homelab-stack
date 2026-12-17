@@ -14,9 +14,26 @@
         "type": "indirect"
       }
     },
+    "nixpkgs-runner": {
+      "locked": {
+        "lastModified": 1797504955,
+        "narHash": "sha256-IOw+mmgMTExl0v4Puesu2NMTDfYQUYx/zu4NZXxQf50=",
+        "owner": "flyingcircusio",
+        "repo": "nixpkgs",
+        "rev": "630f85a416ac9d0ae70c934318298a27307e482f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "flyingcircusio",
+        "repo": "nixpkgs",
+        "rev": "630f85a416ac9d0ae70c934318298a27307e482f",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "nixpkgs-runner": "nixpkgs-runner"
       }
     }
   },
