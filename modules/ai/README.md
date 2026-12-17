@@ -110,8 +110,12 @@ to one local Unix socket at:
     /run/llm-lab-broker/control.sock
 
 The socket is owned by admin:llm-runner with mode 0660. The runner already
-uses llm-runner as its primary group; no supplementary group is added. The
-broker checks the connecting UID again with Linux SO_PEERCRED.
+uses llm-runner as its primary group; no supplementary group is added to the
+runner. The broker service keeps admin's normal users group for NFS file
+ownership and adds llm-runner only to its own supplementary groups so it can
+set the socket group. The runtime directory is searchable but not listable by
+the runner; the socket mode controls connection access. The broker checks the
+connecting UID again with Linux SO_PEERCRED.
 
 The broker accepts only start/status requests. It validates the campaign ID
 and stage, permits one job at a time, rejects an existing campaign directory,
@@ -128,7 +132,10 @@ The NFS model mount is read-only except for /mnt/models/gguf. The service has
 no capabilities or privilege escalation, uses private temporary storage and
 devices, and cannot access the Docker, system D-Bus or Nix daemon sockets.
 ProtectHome also masks rootless service sockets under /run/user. Broker state
-is private under /var/lib/llm-lab-broker.
+is private under /var/lib/llm-lab-broker. New benchmark outputs retain
+admin:users ownership; the runner receives job metadata through the broker
+rather than direct access to protected result files. Inspect result files as
+admin.
 
 ### Host-pinning attestation
 
