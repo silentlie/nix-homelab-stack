@@ -84,7 +84,7 @@ in
       ];
 
       # The executor must reach TrueNAS and Hugging Face, but does not need
-      # Docker, Podman, or the system D-Bus control sockets.
+      # Docker, system D-Bus, or Nix daemon control sockets.
       InaccessiblePaths = [
         "/run/docker.sock"
         "/run/dbus"
