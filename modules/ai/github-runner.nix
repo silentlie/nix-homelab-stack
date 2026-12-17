@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ lib, pkgs, runnerPkgs, ... }:
 
 let
   runnerUser = "llm-runner";
@@ -31,6 +31,14 @@ in
     url = "https://github.com/silentlie/local-llm-lab";
     name = "ai-llm-lab";
     tokenFile = "/var/lib/secrets/github-runner-token";
+
+    # Use the separately pinned runner package. The NixOS host's primary
+    # Nixpkgs input remains unchanged for every other host.
+    package = runnerPkgs.github-runner;
+
+    # Runner 2.339.1 packages Node 24 only. The NixOS module's older default
+    # includes Node 20, which is rejected by this package's assertion.
+    nodeRuntimes = [ "node24" ];
 
     extraLabels = [
       "ai-lab"
