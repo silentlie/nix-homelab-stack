@@ -75,7 +75,9 @@ in
       BindPaths = [ workspace ];
       ReadOnlyPaths = [ workspace "/mnt/models" ];
       ReadWritePaths = [
-        "${workspace}/results"
+        "${workspace}/results/lab"
+        "${workspace}/results/lab-cache"
+        "${workspace}/results/lab-downloads"
         "${workspace}/registry"
         "/mnt/models/gguf"
       ];
@@ -86,6 +88,7 @@ in
         "/run/docker.sock"
         "/run/podman/podman.sock"
         "/run/dbus/system_bus_socket"
+        "/nix/var/nix/daemon-socket/socket"
       ];
       RestrictAddressFamilies = [
         "AF_UNIX"
@@ -101,5 +104,9 @@ in
   # after manually verifying Proxmox vCPU pinning and NUMA memory binding.
   systemd.tmpfiles.rules = [
     "d /etc/llm-lab 0755 root root - -"
+    "d /home/admin/ai-lab/results/lab 0750 admin llm-runner - -"
+    "d /home/admin/ai-lab/results/lab-cache 0750 admin llm-runner - -"
+    "d /home/admin/ai-lab/results/lab-downloads 0750 admin llm-runner - -"
+    "d /home/admin/ai-lab/registry 0750 admin llm-runner - -"
   ];
 }
