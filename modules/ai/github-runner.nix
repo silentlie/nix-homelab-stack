@@ -54,11 +54,11 @@ in
         "/home/admin/ai-lab:/var/lib/llm-lab/ai-lab"
       ];
 
-      # Keep the control-plane runner responsive and automatically recover
-      # if the listener exits unexpectedly.
+      # Keep the control-plane runner responsive. Restart only after abnormal
+      # termination; the upstream module separately retries exit status 2.
       CPUWeight = 10;
       IOWeight = 10;
-      Restart = "always";
+      Restart = "on-abnormal";
       RestartSec = "15s";
       TimeoutStopSec = "60s";
     };
