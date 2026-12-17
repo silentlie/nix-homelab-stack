@@ -6,23 +6,43 @@ The `ai` host runs a repository-scoped GitHub Actions runner for
 ## Security model
 
 - The runner uses the dedicated `llm-runner` system account.
-- It is not a member of `wheel` or `docker` and has no sudo rule.
+- It is not a member of `wheel` or `docker` and has no sudo rule or
+  supplementary groups.
+- The runner receives **full path-tree access** to the existing
+  `/home/admin/ai-lab` workspace through a read-only bind mount at
+  `/var/lib/llm-lab/ai-lab`. This includes source, benchmark scripts, results,
+  caches, registry data and nested Git metadata.
+- Read-only bind mounting does not bypass normal Unix ownership, mode-bit or
+  ACL checks. For example, admin-owned files with mode `0600` remain unreadable
+  to `llm-runner`. Do not weaken those permissions just to make every file
+  readable.
 - The upstream NixOS `services.github-runners` module keeps its service
-  sandboxing defaults, including `ProtectHome=tmpfs` and `ProtectSystem=strict`.
-- The existing `/home/admin/ai-lab` workspace is exposed at
-  `/var/lib/llm-lab/ai-lab` as a read-only bind mount.
+  sandboxing defaults, including `ProtectSystem=strict`. The runner sets
+  `ProtectHome=tmpfs`, so the rest of `/home/admin` (including SSH and
+  personal configuration) is not exposed.
 - The `/mnt/models` NFS path is inaccessible inside the runner service.
   Status checks read local download logs only; they never scan or stat the
   hard-mounted model tree.
 - The runner token is stored outside the Nix store at
-  `/var/lib/secrets/github-runner-token`.
+  `/var/lib/secrets/github-runner-token` and is not exposed to workflow
+  processes through the service filesystem namespace.
+- The workspace bind mount is read-only. The runner cannot modify the source
+  workspace or model share.
 - The initial control workflow is read-only. Benchmark execution is a separate
   follow-up and must use a dedicated, constrained job service rather than
   granting the GitHub runner write access to the workspace or model share.
 
-Only trusted workflows from the private `local-llm-lab` repository should target
-the `ai-lab` label. Do not use this runner for pull-request workflows or
-untrusted repositories.
+**Trust boundary:** Any workflow scheduled on the `ai-lab` runner can read
+world-readable content throughout the AI lab workspace. Treat changes to
+workflow files and actions as privileged code. Only trusted workflows from
+reviewed, protected branches in the private `local-llm-lab` repository should
+target the `ai-lab` label. Do not use this runner for `pull_request`,
+`pull_request_target`, untrusted branches, forks, or untrusted repositories.
+Do not expose repository or environment secrets to jobs on this runner unless
+they are strictly required.
+
+The current `.github/workflows/test.yml` uses `ubuntu-latest`, so it does not
+target this self-hosted runner.
 
 ## Initial registration
 
