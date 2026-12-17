@@ -75,7 +75,7 @@ in
       # to the results and registry subtrees.
       BindReadOnlyPaths = [ checkout ];
       BindPaths = [ workspace ];
-      ReadOnlyPaths = [ workspace "/mnt/models" ];
+      ReadOnlyPaths = [ workspace ];
       ReadWritePaths = [
         "${workspace}/results/lab"
         "${workspace}/results/lab-cache"
