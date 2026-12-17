@@ -5,6 +5,7 @@
     ./hardware-configuration.nix
     ../../roles/prod.nix
     ../../modules/ai/github-runner.nix
+    ../../modules/ai/benchmark-broker.nix
   ];
 
   networking = {
