@@ -155,9 +155,16 @@ After merging the NixOS and Local LLM Lab changes:
 2. Verify host-side pinning using the read-only procedure in the Local LLM Lab
    docs/OPERATIONS.md.
 3. Create the root-owned host-pinning profile marker as described above.
-4. Run nixos-rebuild switch --flake .#ai from /etc/nixos.
-5. Confirm llm-lab-broker.service and github-runner-ai-lab.service are active.
-6. Use the manual Controlled local benchmark workflow on main. Start returns
+4. Verify the NFS source and create the executor's writable download directory:
+
+       source=$(sudo findmnt -rn -t nfs4 -M /mnt/models -o SOURCE)
+       printf '%s\\n' "$source"
+       test "$source" = "192.168.1.7:/mnt/tank/models"
+       sudo mkdir -p /mnt/models/gguf
+
+5. Run nixos-rebuild switch --flake .#ai from /etc/nixos.
+6. Confirm llm-lab-broker.service and github-runner-ai-lab.service are active.
+7. Use the manual Controlled local benchmark workflow on main. Start returns
    a job ID; use the status operation with that ID to inspect progress.
 
 The broker does not expose cancellation, overwrite, resume, model discovery,
