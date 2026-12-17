@@ -164,6 +164,7 @@ After merging the NixOS and Local LLM Lab changes:
 3. Create the root-owned host-pinning profile marker as described above.
 4. Verify the NFS source and create the executor's writable download directory:
 
+       sudo ls -la /mnt/models >/dev/null  # trigger the NFS automount
        source=$(sudo findmnt -rn -t nfs4 -M /mnt/models -o SOURCE)
        printf '%s\n' "$source"
        test "$source" = "192.168.1.7:/mnt/tank/models"
