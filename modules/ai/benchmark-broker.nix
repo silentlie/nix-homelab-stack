@@ -11,7 +11,7 @@ in
   systemd.services.llm-lab-broker = {
     description = "Restricted Local LLM benchmark execution broker";
     wantedBy = [ "multi-user.target" ];
-    after = [ "network-online.target" "remote-fs.target" ];
+    after = [ "network-online.target" "remote-fs.target" "docker.service" "dbus.service" ];
     wants = [ "network-online.target" ];
     requiresMountsFor = [ "/mnt/models" ];
 
@@ -86,9 +86,9 @@ in
       # Docker, Podman, or the system D-Bus control sockets.
       InaccessiblePaths = [
         "/run/docker.sock"
-        "/run/podman/podman.sock"
-        "/run/dbus/system_bus_socket"
-        "/nix/var/nix/daemon-socket/socket"
+        "/run/dbus"
+        "/nix/var/nix/daemon-socket"
+        "-/run/podman"
       ];
       RestrictAddressFamilies = [
         "AF_UNIX"
