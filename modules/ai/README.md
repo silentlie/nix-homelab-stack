@@ -164,11 +164,14 @@ After merging the NixOS and Local LLM Lab changes:
 3. Create the root-owned host-pinning profile marker as described above.
 4. Verify the NFS source and create the executor's writable download directory:
 
+       set -e
        sudo ls -la /mnt/models >/dev/null  # trigger the NFS automount
        source=$(sudo findmnt -rn -t nfs4 -M /mnt/models -o SOURCE)
        printf '%s\n' "$source"
        test "$source" = "192.168.1.7:/mnt/tank/models"
        sudo mkdir -p /mnt/models/gguf
+       probe=$(sudo mktemp /mnt/models/gguf/.broker-write-test.XXXXXX)
+       sudo rm -f "$probe"
 
 5. Run nixos-rebuild switch --flake .#ai from /etc/nixos.
 6. Confirm llm-lab-broker.service and github-runner-ai-lab.service are active.
