@@ -29,6 +29,7 @@ in
     environment = {
       HOME = "/home/admin";
       PYTHONPATH = "${checkout}/src";
+      PYTHONDONTWRITEBYTECODE = "1";
     };
 
     serviceConfig = {
