@@ -6,8 +6,9 @@ let
   runnerUser = "llm-runner";
 in
 {
-  # The broker uses the runner's existing primary group for one Unix socket.
-  # No additional supplementary group is granted to the runner.
+  # The broker socket uses the runner's existing primary group. The executor
+  # keeps admin's normal "users" group for NFS file ownership and adds the
+  # runner group only to itself so it can chown the socket.
   systemd.services.llm-lab-broker = {
     description = "Restricted Local LLM benchmark execution broker";
     wantedBy = [ "multi-user.target" ];
@@ -35,13 +36,14 @@ in
     serviceConfig = {
       Type = "simple";
       User = "admin";
-      Group = runnerUser;
+      Group = "users";
+      SupplementaryGroups = [ runnerUser ];
       UMask = "0027";
       WorkingDirectory = checkout;
       ExecStart = "${pkgs.python3}/bin/python -m llm_lab.broker --serve --root ${checkout} --socket /run/llm-lab-broker/control.sock --state /var/lib/llm-lab-broker --attestation /etc/llm-lab/host-pinning-profile --allowed-user ${runnerUser} --socket-group ${runnerUser}";
 
       RuntimeDirectory = "llm-lab-broker";
-      RuntimeDirectoryMode = "0750";
+      RuntimeDirectoryMode = "0711";
       StateDirectory = "llm-lab-broker";
       StateDirectoryMode = "0700";
 
@@ -103,9 +105,9 @@ in
   # after manually verifying Proxmox vCPU pinning and NUMA memory binding.
   systemd.tmpfiles.rules = [
     "d /etc/llm-lab 0755 root root - -"
-    "d /home/admin/ai-lab/results/lab 0750 admin llm-runner - -"
-    "d /home/admin/ai-lab/results/lab-cache 0750 admin llm-runner - -"
-    "d /home/admin/ai-lab/results/lab-downloads 0750 admin llm-runner - -"
-    "d /home/admin/ai-lab/registry 0750 admin llm-runner - -"
+    "d /home/admin/ai-lab/results/lab 0750 admin users - -"
+    "d /home/admin/ai-lab/results/lab-cache 0750 admin users - -"
+    "d /home/admin/ai-lab/results/lab-downloads 0750 admin users - -"
+    "d /home/admin/ai-lab/registry 0750 admin users - -"
   ];
 }
