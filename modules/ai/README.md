@@ -158,7 +158,7 @@ After merging the NixOS and Local LLM Lab changes:
 4. Verify the NFS source and create the executor's writable download directory:
 
        source=$(sudo findmnt -rn -t nfs4 -M /mnt/models -o SOURCE)
-       printf '%s\\n' "$source"
+       printf '%s\n' "$source"
        test "$source" = "192.168.1.7:/mnt/tank/models"
        sudo mkdir -p /mnt/models/gguf
 
