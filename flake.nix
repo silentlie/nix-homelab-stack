@@ -3,11 +3,23 @@
 
   inputs.nixpkgs.url = "nixpkgs";
 
+  # Keep the AI runner current without upgrading the Nixpkgs used by other hosts.
+  # Pinned to the Nixpkgs PR commit that packages GitHub Actions Runner 2.339.1.
+  inputs.nixpkgs-runner.url =
+    "github:flyingcircusio/nixpkgs/630f85a416ac9d0ae70c934318298a27307e482f";
+
   outputs =
-    { self, nixpkgs }:
+    { self, nixpkgs, nixpkgs-runner }:
+    let
+      system = "x86_64-linux";
+      runnerPkgs = nixpkgs-runner.legacyPackages.${system};
+    in
     {
       nixosConfigurations.ai = nixpkgs.lib.nixosSystem {
-        system = "x86_64-linux";
+        inherit system;
+        specialArgs = {
+          inherit runnerPkgs;
+        };
         modules = [ ./hosts/ai/configuration.nix ];
       };
 
