@@ -11,7 +11,7 @@ in
   systemd.services.llm-lab-broker = {
     description = "Restricted Local LLM benchmark execution broker";
     wantedBy = [ "multi-user.target" ];
-    after = [ "network-online.target" "remote-fs.target" "docker.service" "dbus.service" ];
+    after = [ "network-online.target" "remote-fs.target" "docker.service" "dbus.service" "nix-daemon.service" ];
     wants = [ "network-online.target" ];
     requiresMountsFor = [ "/mnt/models" ];
 
@@ -89,7 +89,6 @@ in
         "/run/docker.sock"
         "/run/dbus"
         "/nix/var/nix/daemon-socket"
-        "-/run/podman"
       ];
       RestrictAddressFamilies = [
         "AF_UNIX"
