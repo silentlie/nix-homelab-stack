@@ -48,10 +48,15 @@ in
 
     serviceOverrides = {
       # Expose the existing benchmark state without exposing /home/admin.
-      # ProtectSystem=strict keeps this bind mount and the NFS model mount
-      # read-only inside the runner's mount namespace.
+      # The bind mount is read-only and lives outside the protected /home tree.
       BindReadOnlyPaths = [
         "/home/admin/ai-lab:/var/lib/llm-lab/ai-lab"
+      ];
+
+      # Do not expose the hard-mounted model share to workflow code. The
+      # status command uses mount-table data and local download logs only.
+      InaccessiblePaths = [
+        "/mnt/models"
       ];
 
       # Keep the control-plane runner responsive. Restart only after abnormal

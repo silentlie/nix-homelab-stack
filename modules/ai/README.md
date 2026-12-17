@@ -11,7 +11,9 @@ The `ai` host runs a repository-scoped GitHub Actions runner for
   sandboxing defaults, including `ProtectHome` and `ProtectSystem=strict`.
 - The existing `/home/admin/ai-lab` workspace is exposed at
   `/var/lib/llm-lab/ai-lab` as a read-only bind mount.
-- The model NFS mount is read-only inside the runner service's mount namespace.
+- The `/mnt/models` NFS path is inaccessible inside the runner service.
+  Status checks use mount-table information and local download logs only; they
+  never scan or stat the hard-mounted model tree.
 - The runner token is stored outside the Nix store at
   `/var/lib/secrets/github-runner-token`.
 - The initial control workflow is read-only. Benchmark execution is a separate
