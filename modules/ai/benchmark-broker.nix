@@ -37,16 +37,7 @@ in
       Group = runnerUser;
       UMask = "0027";
       WorkingDirectory = checkout;
-      ExecStart = ''
-        ${pkgs.python3}/bin/python -m llm_lab.broker \
-          --serve \
-          --root ${checkout} \
-          --socket /run/llm-lab-broker/control.sock \
-          --state /var/lib/llm-lab-broker \
-          --attestation /etc/llm-lab/host-pinning-profile \
-          --allowed-user ${runnerUser} \
-          --socket-group ${runnerUser}
-      '';
+      ExecStart = "${pkgs.python3}/bin/python -m llm_lab.broker --serve --root ${checkout} --socket /run/llm-lab-broker/control.sock --state /var/lib/llm-lab-broker --attestation /etc/llm-lab/host-pinning-profile --allowed-user ${runnerUser} --socket-group ${runnerUser}";
 
       RuntimeDirectory = "llm-lab-broker";
       RuntimeDirectoryMode = "0750";
@@ -93,7 +84,6 @@ in
       # Docker, Podman, or the system D-Bus control sockets.
       InaccessiblePaths = [
         "/run/docker.sock"
-        "/var/run/docker.sock"
         "/run/podman/podman.sock"
         "/run/dbus/system_bus_socket"
       ];
