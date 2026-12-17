@@ -61,7 +61,6 @@ in
       PrivateDevices = true;
       ProtectSystem = "strict";
       ProtectHome = "tmpfs";
-      ProtectProc = "invisible";
       ProtectKernelTunables = true;
       ProtectKernelModules = true;
       ProtectKernelLogs = true;
