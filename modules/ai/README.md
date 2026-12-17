@@ -126,8 +126,8 @@ read-only. The AI lab workspace is read-only except for results/lab/, results/la
 results/lab-downloads/ and registry/.
 The NFS model mount is read-only except for /mnt/models/gguf. The service has
 no capabilities or privilege escalation, uses private temporary storage and
-devices, and cannot access the Docker, Podman or system D-Bus sockets. Broker
-state is private under /var/lib/llm-lab-broker.
+devices, and cannot access the Docker, Podman, system D-Bus or Nix daemon
+sockets. Broker state is private under /var/lib/llm-lab-broker.
 
 ### Host-pinning attestation
 
