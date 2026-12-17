@@ -3,6 +3,25 @@
 The `ai` host runs a repository-scoped GitHub Actions runner for
 `silentlie/local-llm-lab`.
 
+## Runner package
+
+- The runner package is pinned separately through the `nixpkgs-runner`
+  flake input to GitHub Actions Runner **2.339.1**.
+- This input is scoped to the AI host through `specialArgs`; the `apps`,
+  `infra`, `obs`, `dev` and `template` hosts continue using the primary
+  `nixpkgs` input unchanged.
+- The package pin currently references the Nixpkgs PR commit
+  `630f85a416ac9d0ae70c934318298a27307e482f` for
+  [Nixpkgs PR #603636](https://github.com/NixOS/nixpkgs/pull/603636).
+  Move this pin to an upstream Nixpkgs revision after that package update
+  merges.
+- Runner 2.339.1 packages Node 24 only, so `nodeRuntimes` is explicitly
+  restricted to `[ "node24" ]`.
+
+When changing the runner package pin, update `flake.lock` with
+`nix flake lock --update-input nixpkgs-runner` and commit the resulting lock
+file. Do not update the primary `nixpkgs` input just to refresh the runner.
+
 ## Security model
 
 - The runner uses the dedicated `llm-runner` system account.
@@ -73,9 +92,10 @@ target this self-hosted runner.
 The registration token expires after one hour. The NixOS runner module stores
 its configured state under `/var/lib/github-runner/ai-lab`; it does not need
 the registration token again for an ordinary restart while the runner
-configuration remains unchanged. If the runner must be re-registered or its
-registration settings change, obtain a fresh token and replace the file before
-restarting the service.
+configuration remains unchanged. Changing only the runner package or its Node
+runtime does not alter the runner registration settings. If the runner must be
+re-registered or its registration settings change, obtain a fresh token and
+replace the file before restarting the service.
 
 The systemd unit has a `ConditionPathExists` guard, so the runner is not
 started before the token file has been provisioned.
