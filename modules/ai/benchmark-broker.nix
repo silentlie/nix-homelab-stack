@@ -72,7 +72,7 @@ in
 
       # Only the trusted checkout and AI lab workspace are visible below
       # /home/admin. The checkout is read-only; workspace writes are narrowed
-      # to the results and registry subtrees.
+      # to the results and registry subtrees plus the shared CLI lock file.
       BindReadOnlyPaths = [ checkout ];
       BindPaths = [ workspace ];
       ReadOnlyPaths = [ workspace ];
@@ -81,6 +81,8 @@ in
         "${workspace}/results/lab-cache"
         "${workspace}/results/lab-downloads"
         "${workspace}/registry"
+        # CLI acquires the same lock as direct administrative executions.
+        "${workspace}/lab.lock"
         "/mnt/models/gguf"
       ];
 
@@ -109,5 +111,6 @@ in
     "d /home/admin/ai-lab/results/lab-cache 0750 admin users - -"
     "d /home/admin/ai-lab/results/lab-downloads 0750 admin users - -"
     "d /home/admin/ai-lab/registry 0750 admin users - -"
+    "f /home/admin/ai-lab/lab.lock 0640 admin users - -"
   ];
 }
