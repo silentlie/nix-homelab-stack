@@ -127,7 +127,8 @@ The broker service runs under the admin UID to retain access to the existing
 admin-owned NFS files, but systemd masks the rest of /home and explicitly
 exposes only /home/admin/local-llm-lab and /home/admin/ai-lab. The checkout is
 read-only. The AI lab workspace is read-only except for results/lab/, results/lab-cache/,
-results/lab-downloads/ and registry/.
+results/lab-downloads/, registry/, and the existing shared CLI lock file
+lab.lock.
 The NFS model mount is read-only except for /mnt/models/gguf. The service has
 no capabilities or privilege escalation, uses private temporary storage and
 devices, and cannot access the Docker, system D-Bus or Nix daemon sockets.
@@ -169,11 +170,12 @@ After merging the NixOS and Local LLM Lab changes:
        source=$(sudo findmnt -rn -t nfs4 -M /mnt/models -o SOURCE)
        printf '%s\n' "$source"
        test "$source" = "192.168.1.7:/mnt/tank/models"
-       sudo mkdir -p /mnt/models/gguf
-       probe=$(sudo mktemp /mnt/models/gguf/.broker-write-test.XXXXXX)
-       sudo rm -f "$probe"
+       sudo -u admin mkdir -p /mnt/models/gguf
+       probe=$(sudo -u admin mktemp /mnt/models/gguf/.broker-write-test.XXXXXX)
+       sudo -u admin rm -f "$probe"
 
-5. Run nixos-rebuild switch --flake .#ai from /etc/nixos.
+5. From /etc/nixos, run nixos-rebuild dry-build --flake .#ai and only
+   proceed with nixos-rebuild switch --flake .#ai if evaluation succeeds.
 6. Confirm llm-lab-broker.service and github-runner-ai-lab.service are active.
 7. Use the manual Controlled local benchmark workflow on main. Start returns
    a job ID; use the status operation with that ID to inspect progress.
