@@ -14,7 +14,7 @@ in
     wantedBy = [ "multi-user.target" ];
     after = [ "network-online.target" "remote-fs.target" "docker.service" "dbus.service" "nix-daemon.service" ];
     wants = [ "network-online.target" ];
-    requiresMountsFor = [ "/mnt/models" ];
+    unitConfig.RequiresMountsFor = "/mnt/models";
 
     path = with pkgs; [
       python3
