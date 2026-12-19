@@ -6,7 +6,7 @@ let
   runnerUser = "llm-runner";
 in
 {
-  imports = [ ./telemetry ];
+  imports = [ ./telemetry ./gpu.nix ];
 
   # Keep checkout writes and the read-only GitHub deploy key out of the executor.
   systemd.sockets.llm-lab-update = {
