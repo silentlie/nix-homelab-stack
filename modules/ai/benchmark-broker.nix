@@ -6,6 +6,46 @@ let
   runnerUser = "llm-runner";
 in
 {
+  # Keep checkout writes and the read-only GitHub deploy key out of the executor.
+  systemd.sockets.llm-lab-update = {
+    wantedBy = [ "sockets.target" ];
+    socketConfig = {
+      ListenStream = "/run/llm-lab-update.sock";
+      SocketUser = "admin";
+      SocketMode = "0600";
+      Accept = true;
+      MaxConnections = 1;
+    };
+  };
+  systemd.services."llm-lab-update@" = {
+    path = [ pkgs.git pkgs.openssh ];
+    environment = {
+      GIT_CONFIG_NOSYSTEM = "1";
+      GIT_CONFIG_GLOBAL = "/dev/null";
+      GIT_TERMINAL_PROMPT = "0";
+    };
+    serviceConfig = {
+      User = "admin";
+      WorkingDirectory = checkout;
+      ExecStart = "${pkgs.python3}/bin/python -I ${./update-benchmark.py}";
+      LoadCredential = "deploy:/var/lib/secrets/llm-lab-deploy";
+      StandardInput = "socket";
+      StandardOutput = "socket";
+      StandardError = "journal";
+      RuntimeMaxSec = "80s";
+      UMask = "0077";
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+      PrivateDevices = true;
+      ProtectSystem = "strict";
+      ProtectHome = "tmpfs";
+      BindPaths = [ checkout "${workspace}/lab.lock" ];
+      ReadWritePaths = [ checkout "${workspace}/lab.lock" ];
+      InaccessiblePaths = [ "/mnt/models" "-/run/docker.sock" "-/run/dbus" ];
+      CapabilityBoundingSet = "";
+    };
+  };
+
   # The broker socket uses the runner's existing primary group. The executor
   # keeps admin's normal "users" group for NFS file ownership and adds the
   # runner group only to itself so it can chown the socket.
@@ -47,7 +87,7 @@ in
       StateDirectory = "llm-lab-broker";
       StateDirectoryMode = "0700";
 
-      Restart = "on-failure";
+      Restart = "always"; # reload after update or cancellation
       RestartSec = "5s";
       TimeoutStopSec = "30s";
       KillMode = "control-group";
