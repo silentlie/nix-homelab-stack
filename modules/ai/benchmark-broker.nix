@@ -6,6 +6,8 @@ let
   runnerUser = "llm-runner";
 in
 {
+  imports = [ ./telemetry ];
+
   # Keep checkout writes and the read-only GitHub deploy key out of the executor.
   systemd.sockets.llm-lab-update = {
     wantedBy = [ "sockets.target" ];
@@ -77,7 +79,7 @@ in
       Type = "simple";
       User = "admin";
       Group = "users";
-      SupplementaryGroups = [ runnerUser ];
+      SupplementaryGroups = [ runnerUser "lab-telemetry" ];
       UMask = "0027";
       WorkingDirectory = checkout;
       ExecStart = "${pkgs.python3}/bin/python -m llm_lab.broker --serve --root ${checkout} --socket /run/llm-lab-broker/control.sock --state /var/lib/llm-lab-broker --attestation /etc/llm-lab/host-pinning-profile --allowed-user ${runnerUser} --socket-group ${runnerUser}";
