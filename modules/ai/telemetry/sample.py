@@ -41,7 +41,11 @@ def collect(packages):
     temps = {k: int(p.read_text()) / 1000 for k, p in packages.items()}
     if min(temps.values()) <= 0:
         raise RuntimeError("Invalid package sensor")
-    return dict(host=socket.gethostname(), at=at,
+    try:
+        placement = json.loads(Path("/run/lab-placement/live.json").read_text())
+    except (OSError, ValueError):
+        placement = {"ok": False}
+    return dict(placement=placement, host=socket.gethostname(), at=at,
                 boot=Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
                 available_gib=kib / 1024**2, temp_c=max(temps.values()), packages=temps,
                 services_ms={name: probe(addr) for name, addr in PROBES.items()},

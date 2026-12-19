@@ -29,8 +29,8 @@ fi
 test "$(wc -c < "$shared")" = 32
 sudo ssh-keygen -y -f "$key" | cut -d" " -f1,2 > "$stage/identity.pub"
 cp "$shared" "$stage/host.key"
-cp sample.py provision-host.sh "$stage/"
-tar -C "$stage" -cf - sample.py provision-host.sh host.key identity.pub |
+cp placement108.py lab-placement.service deploy-placement.sh sample.py provision-host.sh "$stage/"
+tar -C "$stage" -cf - placement108.py lab-placement.service deploy-placement.sh sample.py provision-host.sh host.key identity.pub |
   ssh -o StrictHostKeyChecking=yes root@192.168.1.10 'set -eu; umask 077; stage=$(mktemp -d /run/lab-install.XXXXXX); export stage; trap "rm -rf $stage" EXIT; tar -C "$stage" -xf -; bash "$stage/provision-host.sh"' > "$stage/known_hosts"
 grep -Eq '^192\.168\.1\.10 ssh-ed25519 [a-zA-Z0-9+/=]+$' "$stage/known_hosts"
 sudo install -m 0644 "$stage/known_hosts" /etc/llm-lab/sensor_known_hosts
