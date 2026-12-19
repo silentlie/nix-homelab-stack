@@ -19,4 +19,5 @@ if [[ -e "$auth" ]] && ! grep -qF "command=\"/usr/bin/python3 -I /etc/lab-sensor
 printf 'restrict,from="192.168.1.50",command="/usr/bin/python3 -I /etc/lab-sensor/sample.py" %s\n' "$(cat "$stage/identity.pub")" > "$stage/authorized_keys"
 install -m 0644 -o root -g root "$stage/authorized_keys" "$auth"
 runuser -u lab-sensor -- python3 -I -c 'import runpy; print(runpy.run_path("/etc/lab-sensor/sample.py")["sensors"]())' >&2
+bash "$stage/deploy-placement.sh" >&2
 awk '{print "192.168.1.10", $1, $2}' /etc/ssh/ssh_host_ed25519_key.pub

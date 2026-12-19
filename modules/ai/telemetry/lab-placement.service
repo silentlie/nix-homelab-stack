@@ -1,0 +1,26 @@
+[Unit]
+Description=VM 108 vCPU pinning and live placement evidence
+After=local-fs.target
+
+[Service]
+Type=simple
+User=root
+Group=lab-sensor
+RuntimeDirectory=lab-placement
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=restart
+UMask=0027
+ExecStart=/usr/bin/python3 -I /etc/lab-sensor/placement108.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+CapabilityBoundingSet=CAP_SYS_NICE CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+
+[Install]
+WantedBy=multi-user.target
