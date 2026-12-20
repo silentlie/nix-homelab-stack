@@ -1,5 +1,8 @@
 { config, pkgs, lib, ... }:
 let
+  cuda = pkgs.cudaPackages_12_8;
+  # Keep the runtime libraries in the service closure, independent of nix-shell.
+  cudaLibraries = lib.makeLibraryPath [ cuda.cuda_cudart cuda.libcublas ];
   driver = config.boot.kernelPackages.nvidiaPackages.production;
 in {
   services.qemuGuest.enable = true;
@@ -23,7 +26,7 @@ in {
   systemd.services.llm-lab-broker = {
     after = [ "systemd-modules-load.service" ];
     path = [ driver.bin ];
-    environment.LD_LIBRARY_PATH = "/run/opengl-driver/lib";
+    environment.LD_LIBRARY_PATH = "/run/opengl-driver/lib:${cudaLibraries}";
     serviceConfig = {
       # Keep the private /dev and allow only compute nodes, without display or raw disks.
       BindPaths = [ "-/dev/nvidia0" "-/dev/nvidiactl" "-/dev/nvidia-uvm" ];
