@@ -6,6 +6,32 @@ import placement108 as p
 
 
 class PlacementTests(unittest.TestCase):
+    def test_vanishing_task_during_enumeration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = Path(tmp)
+            for tid in range(100, 145):
+                (proc/"task"/str(tid)).mkdir(parents=True)
+
+            def read(path):
+                cpu = int(path.parent.name) - 100
+                if cpu == 44:
+                    raise ProcessLookupError(3, "No such process")
+                return f"CPU {cpu}/KVM"
+
+            with patch.object(Path, "read_text", read):
+                self.assertEqual(p.threads(proc), {i: i+100 for i in range(44)})
+                (proc/"task"/"102").rmdir()
+                with self.assertRaisesRegex(ValueError, "vCPU count"):
+                    p.threads(proc)
+            with patch.object(Path, "read_text", side_effect=PermissionError):
+                with self.assertRaises(PermissionError):
+                    p.threads(proc)
+
+    def test_lost_affinity_target_still_fails(self):
+        with patch.object(p.os, "sched_getaffinity", side_effect=ProcessLookupError):
+            with self.assertRaises(ProcessLookupError):
+                p.check({0:100})
+
     def test_numa(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
