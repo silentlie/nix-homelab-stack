@@ -79,7 +79,7 @@ in
       Type = "simple";
       User = "admin";
       Group = "users";
-      SupplementaryGroups = [ runnerUser "lab-telemetry" ];
+      SupplementaryGroups = [ runnerUser "lab-telemetry" "lab-diagnostics" ];
       UMask = "0027";
       WorkingDirectory = checkout;
       ExecStart = "${pkgs.python3}/bin/python -m llm_lab.broker --serve --root ${checkout} --socket /run/llm-lab-broker/control.sock --state /var/lib/llm-lab-broker --attestation /etc/llm-lab/host-pinning-profile --allowed-user ${runnerUser} --socket-group ${runnerUser}";
