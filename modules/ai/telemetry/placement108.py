@@ -98,7 +98,9 @@ def threads(proc):
     for task in (proc / "task").iterdir():
         try:
             match = re.fullmatch(r"CPU (\d+)/KVM", (task / "comm").read_text().strip())
-        except FileNotFoundError:
+        except (FileNotFoundError, ProcessLookupError):
+            # A helper can exit between listing task/ and reading comm.
+            # The full vCPU set is still mandatory below.
             continue
         if match:
             cpu = int(match[1])
@@ -185,6 +187,12 @@ def main():
             watch.epoch = os.urandom(16).hex()
             watch.last_scan = 0
             row = dict(ok=False, reason=str(exc)[:120])
+            if isinstance(exc, ProcessLookupError):
+                # Distinguish a lost affinity target from other /proc failures.
+                import traceback
+                frames = traceback.extract_tb(exc.__traceback__)
+                stage = next((f.name for f in reversed(frames) if f.filename == __file__), "unknown")
+                row["reason"] = f"[Errno 3] No such process in {stage}"
         state = row.get("reason", row.get("generation"))
         if state != previous:
             print(state, flush=True)
