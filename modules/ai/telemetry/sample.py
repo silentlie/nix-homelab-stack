@@ -63,5 +63,18 @@ if __name__ == "__main__":
         raise RuntimeError("Invalid signing key")
     packages = sensors()
     while True:
-        print(json.dumps(signed(collect(packages), secret)), flush=True)
+        sample = collect(packages)
+        try:
+            raw = Path("/run/lab-diagnostics/latest.json").read_bytes()
+            if len(raw) <= 2048:
+                extra = json.loads(raw)
+                if 0 <= time.time()-extra["at"] < 20:
+                    sample["diagnostics"] = extra
+        except (OSError, ValueError, TypeError, KeyError):
+            pass
+        frame = json.dumps(signed(sample, secret))
+        if len(frame.encode()) >= 8192:
+            sample.pop("diagnostics", None)
+            frame = json.dumps(signed(sample, secret))
+        print(frame, flush=True)
         time.sleep(1)

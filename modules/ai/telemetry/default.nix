@@ -5,6 +5,31 @@
     isSystemUser = true;
     group = "lab-telemetry";
   };
+  users.groups.lab-diagnostics = {};
+  users.users.lab-diagnostics = { isSystemUser = true; group = "lab-diagnostics"; };
+  systemd.services.lab-diagnostics = {
+    wantedBy = [ "multi-user.target" ];
+    path = [ pkgs.systemd ];
+    serviceConfig = {
+      User = "lab-diagnostics";
+      Group = "lab-diagnostics";
+      SupplementaryGroups = [ "systemd-journal" ];
+      StateDirectory = "lab-diagnostics";
+      StateDirectoryMode = "0750";
+      UMask = "0027";
+      ExecStart = "${pkgs.python3}/bin/python -I ${./diagnostics.py} guest";
+      Restart = "on-failure";
+      RestartSec = "5s";
+      NoNewPrivileges = true;
+      PrivateDevices = true;
+      PrivateNetwork = true;
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      CapabilityBoundingSet = "";
+      MemoryMax = "96M";
+      Nice = 10;
+    };
+  };
   systemd.services.lab-telemetry = {
     wantedBy = [ "multi-user.target" ];
     after = [ "network-online.target" ];
