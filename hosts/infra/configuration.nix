@@ -4,6 +4,8 @@
   imports = [
     ./hardware-configuration.nix
     ../../roles/prod.nix
+    ../../modules/base/vault-network.nix
+    ./vault-private-tls.nix
   ];
 
   networking = {
@@ -18,9 +20,7 @@
     };
     firewall = {
       interfaces.ens18.allowedTCPPorts = [ 80 443 53 ];
-      interfaces.ens19.allowedTCPPorts = [ 80 443 53 ];
       interfaces.ens18.allowedUDPPorts = [ 53 ];
-      interfaces.ens19.allowedUDPPorts = [ 53 ];
 
       # Docker's same-bridge published-port traffic reaches the host's
       # docker-proxy via INPUT rather than the usual DNAT/FORWARD path.

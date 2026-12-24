@@ -1,0 +1,6 @@
+auto vmbr3
+iface vmbr3 inet manual
+    bridge-ports none
+    bridge-stp off
+    bridge-fd 0
+    pre-up /usr/sbin/nft -f /etc/network/vault-private.nft

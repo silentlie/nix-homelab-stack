@@ -122,17 +122,21 @@ services:
   vault:
     image: hashicorp/vault:latest
     container_name: vault
-    command: vault server -config=/vault/config
+    command: vault server -config=/vault/config -config=/vault/private
     environment:
       VAULT_ADDR: http://127.0.0.1:8200
     volumes:
       - ./vault/primary/file:/vault/file
       - ./vault/primary/config:/vault/config:ro
+      - ./vault/agent/file/private-tls:/vault/private:ro
       - ./vault/primary/policies:/vault/policies:ro
     # ports:
     #   - "127.0.0.1:8200:8200"
     networks:
-      homelab: {}
+      homelab:
+        gw_priority: 1
+      vault-private:
+        ipv4_address: 10.50.0.2
       transit: {}
       agent:
         ipv4_address: 172.20.0.2
@@ -455,6 +459,14 @@ services:
         max-file: "3"
 
 networks:
+  vault-private:
+    driver: ipvlan
+    driver_opts:
+      parent: ens19
+      ipvlan_mode: l2
+    ipam:
+      config:
+        - subnet: 10.50.0.0/24
   homelab:
     driver: bridge
     driver_opts:

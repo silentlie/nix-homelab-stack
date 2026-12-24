@@ -4,6 +4,7 @@
   imports = [
     ./hardware-configuration.nix
     ../../roles/prod.nix
+    ../../modules/base/vault-network.nix
   ];
 
   networking.hostName = "obs";

@@ -1,0 +1,16 @@
+# pve00: only packets switched between VM 105 and 106 on vmbr3.
+table bridge vault_private
+flush table bridge vault_private
+table bridge vault_private {
+  chain forward {
+    type filter hook forward priority -10; policy accept;
+    meta ibrname "vmbr3" jump private
+  }
+  chain private {
+    iifname "tap106i1" oifname "tap105i1" ether saddr bc:24:11:63:10:d1 arp saddr ip 10.50.0.30 arp daddr ip 10.50.0.2 accept
+    iifname "tap105i1" oifname "tap106i1" ether saddr bc:24:11:72:2e:76 arp saddr ip 10.50.0.2 arp daddr ip 10.50.0.30 accept
+    iifname "tap106i1" oifname "tap105i1" ether saddr bc:24:11:63:10:d1 ip saddr 10.50.0.30 ip daddr 10.50.0.2 tcp dport 8202 counter accept
+    iifname "tap105i1" oifname "tap106i1" ether saddr bc:24:11:72:2e:76 ip saddr 10.50.0.2 ip daddr 10.50.0.30 tcp sport 8202 counter accept
+    counter drop
+  }
+}
