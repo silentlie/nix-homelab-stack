@@ -37,13 +37,35 @@ SSH to OBS at docker-compose/obs/vault/agent/file/approle/role_id. Keep it
 outside Git. The agent's file and approle directories belong to UID 100,
 GID 1000 with mode 0700 and role_id is mode 0600. Do not copy an admin token.
 
+## OBS runtime
+
+Apply the OBS NixOS configuration before starting Docker Compose. The
+vault-runtime module creates the token directory and the setgid Grafana
+directory on /run (tmpfs). Keep the RoleID on disk across reboots.
+
+Create kv/obs/grafana/env once in Vault KV v2 with two independent random
+values named admin_password and secret_key. Back up Vault before relying on
+Grafana. Restore the same secret_key with its database to recover encrypted
+settings. The admin password initializes a new database only.
+
 From the repository root on OBS run
 
 ```sh
-docker compose -f docker-compose/obs/compose.vault.yml up -d --wait --wait-timeout 90
+docker compose -f docker-compose/obs/docker-compose.yml up -d
 bash scripts/validate-obs-agent.sh
+curl -f http://localhost:9090/-/ready
+curl -f http://localhost:3100/ready
 ```
 
-Repeat validation after an agent restart. Expect login from the LAN to be
-denied. The agent only validates authentication at this stage. Add the Grafana
-template and rendering checks when deploying the application stack.
+Allow time for the first render and the Loki ring to become ready. Agent
+health checks authentication. The validation script also checks policy and
+compares the rendered files with Vault without printing their contents.
+Repeat after restarting the Agent. LAN AppRole login should be denied.
+
+Grafana reads only its own directory via group 47300. After a cold boot
+Vault must be available for these files to reappear. Prometheus and Loki
+start independently. Their published APIs accept unauthenticated writes on
+the LAN. Monitor free disk space because retention is time-based.
+
+Keep the phase3b profile off until Grafana startup checks, datasource
+provisioning and the initial Uptime Kuma account setup are ready.

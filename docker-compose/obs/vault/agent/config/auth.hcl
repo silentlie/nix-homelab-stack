@@ -7,7 +7,7 @@ auto_auth {
   }
   sink "file" {
     config = {
-      path = "/vault/file/token"
+      path = "/run/secrets/vault-agent/token"
       mode = 0600
     }
   }
