@@ -7,5 +7,5 @@ SENDS_ALLOWED={{ .Data.data.sends_allowed }}
 {{ end }}
 
 {{ with secret "database/static-creds/vaultwarden" }}
-DATABASE_URL=postgresql://{{ .Data.username }}:{{ .Data.password }}/vaultwarden?sslmode=disable
+DATABASE_URL=postgresql://{{ .Data.username }}:{{ .Data.password }}@postgres:5432/vaultwarden?sslmode=disable
 {{ end }}
