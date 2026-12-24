@@ -6,6 +6,7 @@
     ../../roles/prod.nix
     ../../modules/base/vault-network.nix
     ../../modules/base/vault-runtime.nix
+    ../../modules/base/alloy.nix
   ];
 
   networking.hostName = "obs";

@@ -28,9 +28,10 @@ services:
   grafana:
     image: grafana/grafana:latest
     container_name: grafana
-    profiles: [phase3b]
+    entrypoint: ["/bin/sh", "/start-grafana.sh"]
     group_add: ["47300"]
     volumes:
+      - ./start-grafana.sh:/start-grafana.sh:ro
       - ./grafana.ini:/etc/grafana/grafana.ini:ro
       - /run/secrets/grafana:/etc/grafana/secrets:ro
       - grafana_data:/var/lib/grafana
@@ -43,7 +44,7 @@ services:
       - homelab
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:3000/api/health"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -64,7 +65,7 @@ services:
 
   # Uptime Kuma (uptime monitoring)
   uptime-kuma:
-    profiles: [phase3b]
+    profiles: [initialized]
     image: louislam/uptime-kuma:latest
     container_name: uptime-kuma
     volumes:
@@ -74,11 +75,6 @@ services:
     networks:
       - homelab
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3001/"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
 
 networks:
   homelab:

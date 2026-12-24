@@ -51,7 +51,7 @@ settings. The admin password initializes a new database only.
 From the repository root on OBS run
 
 ```sh
-docker compose -f docker-compose/obs/docker-compose.yml up -d
+bash scripts/bootstrap-obs.sh
 bash scripts/validate-obs-agent.sh
 curl -f http://localhost:9090/-/ready
 curl -f http://localhost:3100/ready
@@ -67,5 +67,34 @@ Vault must be available for these files to reappear. Prometheus and Loki
 start independently. Their published APIs accept unauthenticated writes on
 the LAN. Monitor free disk space because retention is time-based.
 
-Keep the phase3b profile off until Grafana startup checks, datasource
-provisioning and the initial Uptime Kuma account setup are ready.
+## Startup and recovery
+
+On OBS, run scripts/bootstrap-obs.sh with Bash to reconcile the stack.
+Docker restarts existing containers automatically. Grafana's entrypoint
+waits for both files before running the vendor startup script. During a Vault
+outage an already running Grafana retains its local SQLite database and
+rendered credentials. After an OBS reboot it waits until the Agent can render.
+Use the OBS LAN IP directly when Infra DNS or the proxy is unavailable.
+
+For a fresh Kuma database, the bootstrap script refuses to publish the setup
+page. From docker-compose/obs start a temporary instance with
+`docker compose run -d --name kuma-setup -p 127.0.0.1:3001:3001 uptime-kuma`.
+Access localhost:3001 through SSH port forwarding, create the admin account,
+and save its password at kv/obs/uptime-kuma/env under admin_password.
+Stop and remove only the temporary container, keeping the named volume.
+Rerun bootstrap. Kuma uses its SQLite database independently of Vault.
+Do not directly start the initialized profile on an empty volume.
+The account check uses the SQLite package bundled in Kuma 1.23.17.
+Recheck it before a major upgrade. Changing a stored password in Vault
+does not change an existing Grafana or Kuma account.
+
+## Telemetry
+
+Native Alloy reads the system journal and Docker logs and exports host
+metrics. Docker socket access gives Alloy host-level privileges.
+The OBS timer exports CPU seconds and memory usage every 15 seconds for
+Docker containers on systemd cgroup v2. Check node_textfile_scrape_error
+and compare container_memory_usage_bytes with docker ps after upgrades.
+The endpoints use the OBS static IP to avoid depending on Infra DNS.
+Back up both SQLite volumes along with Vault. LAN web ports use plain HTTP
+until TLS proxying is deployed. Use SSH forwarding for private logins.

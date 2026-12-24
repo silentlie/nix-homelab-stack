@@ -1,0 +1,66 @@
+prometheus.exporter.unix "host" {
+  textfile {
+    directory = "/run/obs-metrics"
+  }
+}
+
+prometheus.scrape "host" {
+  targets = prometheus.exporter.unix.host.targets
+  scrape_interval = "15s"
+  forward_to = [prometheus.relabel.obs.receiver]
+}
+
+prometheus.relabel "obs" {
+  rule {
+    target_label = "instance"
+    replacement = constants.hostname
+  }
+  forward_to = [prometheus.remote_write.obs.receiver]
+}
+
+prometheus.remote_write "obs" {
+  endpoint {
+    url = "http://192.168.1.30:9090/api/v1/write"
+  }
+}
+
+discovery.docker "local" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "docker" {
+  targets = []
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex = "/(.*)"
+    target_label = "container"
+  }
+}
+
+loki.source.docker "local" {
+  host = "unix:///var/run/docker.sock"
+  targets = discovery.docker.local.targets
+  relabel_rules = discovery.relabel.docker.rules
+  labels = {job = "docker", host = constants.hostname}
+  forward_to = [loki.write.obs.receiver]
+}
+
+discovery.relabel "journal" {
+  targets = []
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label = "unit"
+  }
+}
+
+loki.source.journal "local" {
+  labels = {job = "journal", host = constants.hostname}
+  relabel_rules = discovery.relabel.journal.rules
+  forward_to = [loki.write.obs.receiver]
+}
+
+loki.write "obs" {
+  endpoint {
+    url = "http://192.168.1.30:3100/loki/api/v1/push"
+  }
+}
