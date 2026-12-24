@@ -5,7 +5,6 @@ let
   cudaLibraries = lib.makeLibraryPath [ cuda.cuda_cudart cuda.libcublas ];
   driver = config.boot.kernelPackages.nvidiaPackages.production;
 in {
-  services.qemuGuest.enable = true;
   services.xserver.videoDrivers = [ "nvidia" ];
   hardware.graphics.enable = true;
   hardware.nvidia = {

@@ -20,31 +20,31 @@
         specialArgs = {
           inherit runnerPkgs;
         };
-        modules = [ ./hosts/ai/configuration.nix ];
+        modules = [ ./modules/base/qemu.nix ./hosts/ai/configuration.nix ];
       };
 
       nixosConfigurations.apps = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        modules = [ ./hosts/apps/configuration.nix ];
+        modules = [ ./modules/base/qemu.nix ./hosts/apps/configuration.nix ];
       };
 
       nixosConfigurations.infra = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        modules = [ ./hosts/infra/configuration.nix ];
+        modules = [ ./modules/base/qemu.nix ./hosts/infra/configuration.nix ];
       };
 
       nixosConfigurations.obs = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        modules = [ ./hosts/obs/configuration.nix ];
+        modules = [ ./modules/base/qemu.nix ./hosts/obs/configuration.nix ];
       };
 
       nixosConfigurations.dev = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        modules = [ ./hosts/dev/configuration.nix ];
+        modules = [ ./modules/base/qemu.nix ./hosts/dev/configuration.nix ];
       };
       nixosConfigurations.template = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        modules = [ ./hosts/template/configuration.nix ];
+        modules = [ ./modules/base/qemu.nix ./hosts/template/configuration.nix ];
       };
     };
 }
