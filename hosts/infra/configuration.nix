@@ -6,6 +6,7 @@
     ../../roles/prod.nix
     ../../modules/base/vault-network.nix
     ./vault-private-tls.nix
+    ../../modules/base/alloy.nix
   ];
 
   networking = {

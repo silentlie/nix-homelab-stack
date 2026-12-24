@@ -129,3 +129,23 @@ template {
     max = "30s"
   }
 }
+
+template {
+  source      = "/vault/agent/templates/nginx/grafana.tpl"
+  destination = "/vault/file/certs/.grafana.rendered"
+  error_on_missing_key = true
+  wait {
+    min = "5s"
+    max = "30s"
+  }
+}
+
+template {
+  source      = "/vault/agent/templates/nginx/uptime.tpl"
+  destination = "/vault/file/certs/.uptime.rendered"
+  error_on_missing_key = true
+  wait {
+    min = "5s"
+    max = "30s"
+  }
+}

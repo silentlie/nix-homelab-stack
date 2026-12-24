@@ -13,3 +13,11 @@ template {
   backup = false
   error_on_missing_key = true
 }
+
+template {
+  source = "/vault/templates/grafana/client_secret.tpl"
+  destination = "/run/secrets/grafana/client_secret"
+  perms = "0640"
+  backup = false
+  error_on_missing_key = true
+}

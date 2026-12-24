@@ -48,6 +48,14 @@ values named admin_password and secret_key. Back up Vault before relying on
 Grafana. Restore the same secret_key with its database to recover encrypted
 settings. The admin password initializes a new database only.
 
+Keep the separate OIDC client credential at kv/obs/grafana/oauth under
+client_secret. Grafana waits for all three files. The Authentik application
+grafana uses confidential client grafana-obs, PKCE, default openid/profile/email
+mappings, and strict callback https://grafana.home.arpa/login/generic_oauth.
+The application is bound to the Admin identity. Its Grafana organization role
+is Admin. The separate local admin login remains available. Update Authentik
+and Vault together if rotating this client secret, then restart Grafana.
+
 From the repository root on OBS run
 
 ```sh
@@ -71,7 +79,7 @@ the LAN. Monitor free disk space because retention is time-based.
 
 On OBS, run scripts/bootstrap-obs.sh with Bash to reconcile the stack.
 Docker restarts existing containers automatically. Grafana's entrypoint
-waits for both files before running the vendor startup script. During a Vault
+waits for all three files before running the vendor startup script. During a Vault
 outage an already running Grafana retains its local SQLite database and
 rendered credentials. After an OBS reboot it waits until the Agent can render.
 Use the OBS LAN IP directly when Infra DNS or the proxy is unavailable.
@@ -96,5 +104,19 @@ The OBS timer exports CPU seconds and memory usage every 15 seconds for
 Docker containers on systemd cgroup v2. Check node_textfile_scrape_error
 and compare container_memory_usage_bytes with docker ps after upgrades.
 The endpoints use the OBS static IP to avoid depending on Infra DNS.
-Back up both SQLite volumes along with Vault. LAN web ports use plain HTTP
-until TLS proxying is deployed. Use SSH forwarding for private logins.
+Back up both SQLite volumes along with Vault. Use https://grafana.home.arpa and
+https://uptime.home.arpa. Both Technitium A records point to the Infra
+Nginx IP 192.168.1.21. For a new deployment render the Vault certificates
+before loading the Nginx sites. Backend ports still use HTTP, so use SSH
+forwarding for private fallback logins.
+
+## Monitoring
+
+Both OBS and Infra import the shared Alloy module. Grafana provisions
+Homelab overview and Docker workloads from dashboards/. Prometheus reads
+alerts.yml for missing host telemetry, low root disk and failed scrapes.
+Inspect /alerts on Prometheus. No external notification receiver is set.
+Run bash scripts/obs-monitors.sh on OBS to add missing Kuma service checks
+after DNS, trusted HTTPS and the admin account are working. It uses the
+Kuma 1.23 Socket.IO interface and leaves existing monitors untouched.
+The in-VM monitors cannot report a total OBS outage while OBS is offline.

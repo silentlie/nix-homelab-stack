@@ -1,0 +1,21 @@
+groups:
+  - name: homelab
+    interval: 30s
+    rules:
+      - alert: HostMetricsMissing
+        expr: absent_over_time(node_memory_MemTotal_bytes{instance="obs"}[3m]) or absent_over_time(node_memory_MemTotal_bytes{instance="infra"}[3m])
+        labels: { severity: critical }
+        annotations:
+          summary: "No host metrics from {{ $labels.instance }} for three minutes"
+      - alert: RootDiskLow
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Less than 15% disk space free on {{ $labels.instance }}"
+      - alert: ScrapeFailed
+        expr: up == 0
+        for: 3m
+        labels: { severity: warning }
+        annotations:
+          summary: "Cannot scrape {{ $labels.job }} on {{ $labels.instance }}"

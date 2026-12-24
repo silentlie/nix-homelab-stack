@@ -11,6 +11,7 @@ services:
       - '--storage.tsdb.path=/prometheus'
       - '--web.enable-remote-write-receiver'
     volumes:
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
     ports:
@@ -31,6 +32,9 @@ services:
     entrypoint: ["/bin/sh", "/start-grafana.sh"]
     group_add: ["47300"]
     volumes:
+      - ../../ca/root-ca.cer:/etc/grafana/homelab-ca.crt:ro
+      - ./dashboards:/etc/grafana/dashboards:ro
+      - ./dashboard-provider.yml:/etc/grafana/provisioning/dashboards/homelab.yml:ro
       - ./start-grafana.sh:/start-grafana.sh:ro
       - ./grafana.ini:/etc/grafana/grafana.ini:ro
       - /run/secrets/grafana:/etc/grafana/secrets:ro
@@ -68,7 +72,10 @@ services:
     profiles: [initialized]
     image: louislam/uptime-kuma:latest
     container_name: uptime-kuma
+    environment:
+      NODE_EXTRA_CA_CERTS: /etc/kuma/homelab-ca.crt
     volumes:
+      - ../../ca/root-ca.cer:/etc/kuma/homelab-ca.crt:ro
       - uptime_kuma_data:/app/data
     ports:
       - "${UPTIME_KUMA_PORT:-3001}:3001"
