@@ -427,6 +427,7 @@ services:
     container_name: vaultwarden
     volumes:
       - vaultwarden_data:/data
+      - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
     depends_on:
       vault-agent:
         condition: service_healthy
