@@ -74,6 +74,70 @@
     },
     {
       "id": 3,
+      "title": "Health checks · 1 healthy",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "docker_container_healthy",
+          "legendFormat": "{{instance}} / {{container}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Restarts in 10 minutes",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "increase(docker_container_restarts_total[10m])",
+          "legendFormat": "{{instance}} / {{container}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
       "title": "Container logs",
       "type": "logs",
       "datasource": {
@@ -82,7 +146,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 18,
         "w": 24,
         "h": 9
       },
@@ -94,7 +158,7 @@
             "uid": "loki"
           },
           "expr": "{job=\"docker\",host=~\"obs|infra\"}",
-          "legendFormat": "{{instance}}"
+          "legendFormat": ""
         }
       ],
       "fieldConfig": {

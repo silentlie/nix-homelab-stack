@@ -86,7 +86,13 @@ services:
       - "192.168.1.21:80:80"
       - "192.168.1.21:443:443"
     networks:
-      - homelab
+      homelab:
+        gw_priority: 1
+      vault-web:
+        aliases: [authentik.home.arpa]
+      authentik-web: {}
+      vaultwarden-web:
+        aliases: [authentik.home.arpa]
     depends_on:
       vault-agent:
         condition: service_healthy
@@ -133,14 +139,15 @@ services:
     # ports:
     #   - "127.0.0.1:8200:8200"
     networks:
-      homelab:
+      vault-egress:
         gw_priority: 1
+      vault-web: {}
       vault-private:
         ipv4_address: 10.50.0.2
       transit: {}
       agent:
         ipv4_address: 172.20.0.2
-      db: {}
+      vault-db: {}
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -312,7 +319,9 @@ services:
       - postgres_data:/var/lib/postgresql
       - ./vault/agent/file/postgres:/docker-entrypoint-initdb.d:ro
     networks:
-      - db
+      - vault-db
+      - authentik-db
+      - vaultwarden-db
     depends_on:
       vault-agent:
         condition: service_healthy
@@ -375,8 +384,9 @@ services:
     env_file:
       - ./vault/agent/file/authentik/authentik.env
     networks:
-      - homelab
-      - db
+      - authentik-web
+      - authentik-db
+      - authentik-egress
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -406,8 +416,8 @@ services:
     volumes:
       - ./vault/agent/file/authentik:/authentik/secrets:ro
     networks:
-        - db
-        - homelab
+      - authentik-db
+      - authentik-egress
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -440,8 +450,9 @@ services:
     env_file:
       - ./vault/agent/file/vaultwarden/vaultwarden.env
     networks:
-      - homelab
-      - db
+      - vaultwarden-web
+      - vaultwarden-db
+      - vaultwarden-egress
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -482,9 +493,17 @@ networks:
       config:
         - subnet: 172.20.0.0/16
           gateway: 172.20.0.1
-  db:
-    driver: bridge
-    internal: true
+  # Nginx terminates TLS. Clients reach Authentik via its HTTPS alias.
+  vault-web: { internal: true }
+  authentik-web: { internal: true }
+  vaultwarden-web: { internal: true }
+  vault-db: { internal: true }
+  authentik-db: { internal: true }
+  vaultwarden-db: { internal: true }
+  # Separate outbound bridges keep internet access without sharing a LAN.
+  vault-egress: {}
+  authentik-egress: {}
+  vaultwarden-egress: {}
 
 volumes:
   postgres_data:

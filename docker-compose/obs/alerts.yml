@@ -8,7 +8,7 @@ groups:
         annotations:
           summary: "No host metrics from {{ $labels.instance }} for three minutes"
       - alert: RootDiskLow
-        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15 >= 0.05
         for: 10m
         labels: { severity: warning }
         annotations:
@@ -19,3 +19,69 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "Cannot scrape {{ $labels.job }} on {{ $labels.instance }}"
+      - alert: HighCPU
+        expr: avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])) < 0.10
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "CPU above 90% on {{ $labels.instance }}"
+      - alert: HighMemory
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Memory above 90% on {{ $labels.instance }}"
+      - alert: RootDiskCritical
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.05
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "Less than 5% root disk free on {{ $labels.instance }}"
+      - alert: ContainerUnhealthy
+        expr: docker_container_healthy == 0 or docker_container_running{container=~"nginx|vault|vault-transit|vault-agent|vault-agent-openssl|nginx-reloader|postgres|authentik|authentik-worker|technitium|vaultwarden|prometheus|grafana|loki|uptime-kuma"} == 0
+        for: 3m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.container }} unhealthy or stopped on {{ $labels.instance }}"
+      - alert: RestartLoop
+        expr: increase(docker_container_restarts_total[10m]) >= 3
+        for: 0m
+        labels: { severity: warning }
+        annotations:
+          summary: "Repeated restarts for {{ $labels.container }} on {{ $labels.instance }}"
+      - alert: CertificateExpiry
+        expr: infra_certificate_expiry_seconds - time() < 43200
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.certificate }} expires in less than 12 hours"
+      - alert: VaultSealed
+        expr: infra_vault_sealed == 1
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "Primary Vault is sealed"
+      - alert: ServiceProbeFailed
+        expr: infra_collector_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.service }} probe failed on Infra"
+      - alert: ContainerCollectorStale
+        expr: time() - obs_container_collection_timestamp_seconds > 180 or absent_over_time(obs_container_collection_timestamp_seconds{instance="infra"}[3m]) or absent_over_time(obs_container_collection_timestamp_seconds{instance="obs"}[3m])
+        for: 0m
+        labels: { severity: warning }
+        annotations:
+          summary: "Container metrics missing on {{ $labels.instance }}"
+      - alert: InfraCollectorStale
+        expr: time() - infra_collection_timestamp_seconds > 180 or absent_over_time(infra_collection_timestamp_seconds[3m])
+        for: 0m
+        labels: { severity: warning }
+        annotations:
+          summary: "Infra service metrics missing"
+      - alert: ProxyErrors
+        expr: infra_proxy_errors_1m >= 5 and infra_proxy_errors_1m / infra_proxy_requests_1m > 0.05
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "At least five HTTP 5xx responses and over 5% errors on {{ $labels.server }}"

@@ -1,0 +1,10 @@
+# Temporary Phase 5 bridge for PostgreSQL during migration or rollback.
+# Explicitly combine with docker-compose.yml only for the transition.
+services:
+  postgres:
+    networks:
+      - db
+networks:
+  db:
+    driver: bridge
+    internal: true
