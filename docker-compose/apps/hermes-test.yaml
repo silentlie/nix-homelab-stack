@@ -1,0 +1,10 @@
+model:
+  provider: headroom
+  default: gpt-4o-mini
+  context_length: 128000
+providers:
+  headroom:
+    base_url: http://headroom:8787/v1
+    api_key: local-test-only
+    api_mode: chat_completions
+    context_length: 128000

@@ -1,0 +1,54 @@
+services:
+  headroom:
+    image: ghcr.io/headroomlabs-ai/headroom:latest
+    restart: unless-stopped
+    command: ["--host", "0.0.0.0", "--port", "8787", "--openai-api-url", "http://mock:8080"]
+    environment:
+      HEADROOM_BEACON: "off"
+      HEADROOM_TELEMETRY: "off"
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+      HEADROOM_ALLOW_UNAUTHENTICATED_BIND: "1"
+    networks: [agent, upstream]
+    depends_on: [mock]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/health',timeout=4)"]
+      interval: 15s
+      timeout: 6s
+      start_period: 45s
+  mock:
+    image: ghcr.io/headroomlabs-ai/headroom:latest
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1',8080),3)"]
+      interval: 15s
+    entrypoint: ["python", "-u", "/mock.py"]
+    volumes:
+      - ./mock.py:/mock.py:ro
+    restart: unless-stopped
+    networks: [upstream]
+  hermes:
+    image: nousresearch/hermes-agent:latest
+    entrypoint: ["/opt/hermes/bin/hermes"]
+    user: "10000:10000"
+    init: true
+    profiles: [cli]
+    networks: [agent]
+    volumes:
+      - hermes-data:/opt/data
+      - ./hermes-test.yaml:/opt/data/config.yaml:ro
+    environment:
+      HERMES_HOME: /opt/data
+      HOME: /opt/data
+      DO_NOT_TRACK: "1"
+      OPENAI_BASE_URL: http://headroom:8787/v1
+      OPENAI_API_KEY: local-test-only
+    depends_on:
+      headroom:
+        condition: service_healthy
+    command: ["chat", "--provider", "headroom", "--model", "gpt-4o-mini"]
+networks:
+  agent:
+    internal: true
+  upstream:
+    internal: true
+volumes:
+  hermes-data: {}
