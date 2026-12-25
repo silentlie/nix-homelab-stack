@@ -29,7 +29,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{job=\"docker\",host=~\"obs|infra\"}",
+          "expr": "{job=\"docker\",host=~\"obs|infra|apps\"}",
           "legendFormat": ""
         }
       ],
@@ -65,7 +65,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{job=\"journal\",host=~\"obs|infra\"}",
+          "expr": "{job=\"journal\",host=~\"obs|infra|apps\"}",
           "legendFormat": ""
         }
       ],
