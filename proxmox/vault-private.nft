@@ -1,4 +1,4 @@
-# pve00: only packets switched between VM 105 and 106 on vmbr3.
+# pve00: only packets switched between VM 105 and either 106 or 109 on vmbr3.
 table bridge vault_private
 flush table bridge vault_private
 table bridge vault_private {
@@ -11,6 +11,10 @@ table bridge vault_private {
     iifname "tap105i1" oifname "tap106i1" ether saddr bc:24:11:72:2e:76 arp saddr ip 10.50.0.2 arp daddr ip 10.50.0.30 accept
     iifname "tap106i1" oifname "tap105i1" ether saddr bc:24:11:63:10:d1 ip saddr 10.50.0.30 ip daddr 10.50.0.2 tcp dport 8202 counter accept
     iifname "tap105i1" oifname "tap106i1" ether saddr bc:24:11:72:2e:76 ip saddr 10.50.0.2 ip daddr 10.50.0.30 tcp sport 8202 counter accept
+    iifname "tap109i1" oifname "tap105i1" ether saddr bc:24:11:4c:34:ac arp saddr ip 10.50.0.40 arp daddr ip 10.50.0.2 accept
+    iifname "tap105i1" oifname "tap109i1" ether saddr bc:24:11:72:2e:76 arp saddr ip 10.50.0.2 arp daddr ip 10.50.0.40 accept
+    iifname "tap109i1" oifname "tap105i1" ether saddr bc:24:11:4c:34:ac ip saddr 10.50.0.40 ip daddr 10.50.0.2 tcp dport 8202 counter accept
+    iifname "tap105i1" oifname "tap109i1" ether saddr bc:24:11:72:2e:76 ip saddr 10.50.0.2 ip daddr 10.50.0.40 tcp sport 8202 counter accept
     counter drop
   }
 }

@@ -5,8 +5,10 @@
     ./hardware-configuration.nix
     ../../roles/prod.nix
     ../../modules/base/alloy.nix
+    ../../modules/base/vault-network.nix
   ];
 
+  systemd.tmpfiles.rules = [ "d /run/secrets/vault-agent 0700 100 1000 -" ];
   networking.hostName = "apps";
 
   networking.domain = "home.arpa";

@@ -1,23 +1,23 @@
 # OBS private Vault access
 
-VM 105 and VM 106 use their second VirtIO devices on pve00. Both NICs use
+VMs 105, 106 and 109 use their second VirtIO devices on pve00. Both NICs use
 vmbr3 with firewall=0 so the bridge sees the tap names directly. No uplink,
 gateway, DHCP or guest host address is required. Install proxmox/vault-private
 in /etc/network/interfaces.d/ and proxmox/vault-private.nft in /etc/network/.
 Review MACs and tap names before moving or cloning a guest. The pre-up hook
 loads the dedicated nftables bridge table. Verify it after host maintenance.
 The existing HTTP listener binds all addresses. The bridge filter must stay
-loaded to prevent access to 8200 over this segment. Only the two guests
+loaded to prevent access to 8200 over this segment. Only these three guests
 belong on this bridge. Root or Docker access on OBS can assume its identity.
 
-Both hosts import modules/base/vault-network.nix. On infra the private TLS
+All three hosts import modules/base/vault-network.nix. On infra the private TLS
 timer checks the existing nginx Vault certificate every five minutes and
 copies only the Vault pair into the private listener directory. The initial
 PKI issuance depends on the local agent. On a completely fresh installation
 start local Vault and its infra agent first, run the vault-private-tls service
 and recreate Vault once to pick up the additional listener. Later certificate
 renewals use SIGHUP. The agent's hosts override resolves vault.home.arpa to
-10.50.0.2 only inside OBS Agent. The LAN and administrative UI stay unchanged.
+10.50.0.2 inside OBS and Apps agents. The LAN and administrative UI stay unchanged.
 
 ## Provisioning
 
