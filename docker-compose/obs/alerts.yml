@@ -3,7 +3,7 @@ groups:
     interval: 30s
     rules:
       - alert: HostMetricsMissing
-        expr: absent_over_time(node_memory_MemTotal_bytes{instance="obs"}[3m]) or absent_over_time(node_memory_MemTotal_bytes{instance="infra"}[3m])
+        expr: absent_over_time(node_memory_MemTotal_bytes{instance="obs"}[3m]) or absent_over_time(node_memory_MemTotal_bytes{instance="apps"}[3m]) or absent_over_time(node_memory_MemTotal_bytes{instance="infra"}[3m])
         labels: { severity: critical }
         annotations:
           summary: "No host metrics from {{ $labels.instance }} for three minutes"
@@ -68,7 +68,7 @@ groups:
         annotations:
           summary: "{{ $labels.service }} probe failed on Infra"
       - alert: ContainerCollectorStale
-        expr: time() - obs_container_collection_timestamp_seconds > 180 or absent_over_time(obs_container_collection_timestamp_seconds{instance="infra"}[3m]) or absent_over_time(obs_container_collection_timestamp_seconds{instance="obs"}[3m])
+        expr: time() - obs_container_collection_timestamp_seconds > 180 or absent_over_time(obs_container_collection_timestamp_seconds{instance="infra"}[3m]) or absent_over_time(obs_container_collection_timestamp_seconds{instance="obs"}[3m]) or absent_over_time(obs_container_collection_timestamp_seconds{instance="apps"}[3m])
         for: 0m
         labels: { severity: warning }
         annotations:
