@@ -117,6 +117,7 @@ Homelab overview and Docker workloads from dashboards/. Prometheus reads
 alerts.yml for missing host telemetry, low root disk and failed scrapes.
 Inspect /alerts on Prometheus. No external notification receiver is set.
 Run bash scripts/obs-monitors.sh on OBS to add missing Kuma service checks
-after DNS, trusted HTTPS and the admin account are working. It uses the
+after DNS, trusted HTTPS and the admin account are working. The Vault password is bootstrap-only.
+Enter the current password at the hidden terminal prompt. The script uses the
 Kuma 1.23 Socket.IO interface and leaves existing monitors untouched.
 The in-VM monitors cannot report a total OBS outage while OBS is offline.

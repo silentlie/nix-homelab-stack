@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Run on OBS after Kuma initialization. Group the original seven checks and add missing targets.
 set -euo pipefail
-docker exec vault-agent sh -ec '
-  export VAULT_TOKEN=$(cat /run/secrets/vault-agent/token)
-  vault kv get -mount=kv -field=admin_password obs/uptime-kuma/env
-' | docker exec -i uptime-kuma node -e '
-const password = require("fs").readFileSync(0, "utf8").trim();
+set +x
+IFS= read -rs -p 'Current Kuma admin password: ' password </dev/tty
+printf '\n' >&2
+printf '%s' "$password" | docker exec -i uptime-kuma node -e '
+const password = require("fs").readFileSync(0, "utf8");
 if (!password) process.exit(1);
 const socket = require("socket.io-client").io("http://127.0.0.1:3001");
 const checks = {

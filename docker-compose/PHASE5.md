@@ -43,8 +43,8 @@ does not replace PostgreSQL roles or service authentication.
    the rollback window is closed.
 5. On OBS re-create Prometheus to refresh the file bind mount and verify
    /rules. Grafana discovers the dashboard directory automatically.
-   Run scripts/obs-monitors.sh with Bash once the Kuma admin credential in
-   Vault matches the active account. It groups only matching ungrouped
+   Run scripts/obs-monitors.sh with Bash in a terminal and enter the current
+   Kuma password at the hidden prompt. It groups only matching ungrouped
    original checks, adds TCP checks for the three appliances and checks
    DNS through Technitium. TCP checks establish port reachability only.
 6. Confirm dashboards, both hosts, the 14 rules and Kuma history. Check the
