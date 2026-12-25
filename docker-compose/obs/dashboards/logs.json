@@ -36,6 +36,12 @@
       "fieldConfig": {
         "defaults": {},
         "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending"
       }
     },
     {
@@ -66,7 +72,33 @@
       "fieldConfig": {
         "defaults": {},
         "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending"
       }
+    }
+  ],
+  "tags": [
+    "Homelab"
+  ],
+  "links": [
+    {
+      "type": "link",
+      "title": "Overview",
+      "url": "/d/homelab-overview",
+      "keepTime": true
+    },
+    {
+      "type": "dashboards",
+      "title": "All dashboards",
+      "tags": [
+        "Homelab"
+      ],
+      "asDropdown": true,
+      "keepTime": true
     }
   ]
 }
