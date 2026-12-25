@@ -17,3 +17,10 @@ scrape_configs:
     scrape_interval: 30s
     static_configs:
       - targets: ["192.168.1.10:9221"]
+  # OPNsense Services > Prometheus Exporter, default collectors, LAN only.
+  - job_name: opnsense
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["192.168.1.1:9100"]
+        labels:
+          instance: opnsense
