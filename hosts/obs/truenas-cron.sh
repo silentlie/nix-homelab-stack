@@ -1,0 +1,1 @@
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin; { zpool list -Hp -o name,size,alloc,health; for d in /dev/sd? /dev/nvme?n1; do [ -b "$d" ] || continue; smartctl -n standby -j -H -A "$d" | jq -r --arg d "${d##*/}" '[$d,.smart_status.passed,.temperature.current]|map(tostring)|@tsv'; done; } | curl -fsS --max-time 10 --data-binary @- http://192.168.1.30:9222/health

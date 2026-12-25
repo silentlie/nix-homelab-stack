@@ -20,6 +20,25 @@
     prefixLength = 24;
   }];
 
+  networking.firewall.extraCommands = ''
+    iptables -A nixos-fw -s 192.168.1.7 -p tcp --dport 9222 -j nixos-fw-accept
+  '';
+  systemd.services.truenas-health = {
+    wantedBy = [ "multi-user.target" ];
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    serviceConfig = {
+      ExecStart = "${pkgs.python3}/bin/python3 ${./truenas.py}";
+      Restart = "on-failure";
+      RestartSec = 10;
+      ProtectSystem = "strict";
+      ReadWritePaths = [ "/run/obs-metrics" ];
+      ProtectHome = true;
+      NoNewPrivileges = true;
+      CapabilityBoundingSet = "";
+    };
+  };
+
   services.fstrim.enable = true;
   zramSwap.enable = true;
   zramSwap.memoryPercent = 50;
