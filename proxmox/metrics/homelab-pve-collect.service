@@ -1,0 +1,10 @@
+[Unit]
+Description=Collect local Proxmox and LVM statistics
+After=pve-cluster.service
+
+[Service]
+Type=oneshot
+RuntimeDirectory=homelab-pve
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/bin/python3 -I /usr/local/lib/homelab-pve/collect.py
+TimeoutStartSec=55

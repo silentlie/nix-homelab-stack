@@ -1,0 +1,15 @@
+[Unit]
+Description=Serve Proxmox metrics to OBS
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/bin/python3 -I /usr/local/lib/homelab-pve/serve.py
+IPAddressDeny=any
+IPAddressAllow=192.168.1.30/32
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

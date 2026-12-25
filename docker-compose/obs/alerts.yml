@@ -85,3 +85,26 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "At least five HTTP 5xx responses and over 5% errors on {{ $labels.server }}"
+      - alert: ProxmoxSnapshotStale
+        expr: time() - pve_collection_timestamp_seconds > 150 or absent_over_time(pve_collection_timestamp_seconds[3m])
+        labels: { severity: warning }
+        annotations:
+          summary: "No fresh Proxmox statistics"
+      - alert: ThinPoolOvercommitted
+        expr: pve_pool_provisioned_bytes > pve_pool_capacity_bytes
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Virtual allocations exceed {{ $labels.storage }} capacity"
+      - alert: ThinPoolFilling
+        expr: pve_pool_data_ratio > 0.85 or pve_pool_metadata_ratio > 0.80
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "Check thin pool data or metadata usage on {{ $labels.storage }}"
+      - alert: ApplianceStopped
+        expr: pve_guest_running{vmid=~"100|107"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.name }} has stopped"
