@@ -8,6 +8,8 @@ Each host has its own docker-compose configuration managing containerized servic
 - **infra/** - Traefik, Nginx, Vault, Authentik, Vaultwarden, Technitium DNS
 - **obs/** - Prometheus, Grafana, Loki, Tempo, Uptime Kuma, Telegraf, Promtail
 
+The [DNS controller overlay](infra/DNS-CONTROLLER.md) is opt-in. Its runbook covers prerequisites, staged deployment, validation and recovery.
+
 ## Quick Start
 
 ### 1. Prepare Environment Variables

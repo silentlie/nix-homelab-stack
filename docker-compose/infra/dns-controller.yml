@@ -1,6 +1,7 @@
 # Explicit overlay only. See DNS-CONTROLLER.md before enabling.
 services:
   nginx:
+    group_add: ['1000']
     volumes:
       - ./dns-controller/portal.conf:/etc/nginx/conf.d/180-filter.conf:ro
     networks:
@@ -45,6 +46,7 @@ services:
       postgres:
         condition: service_healthy
       nginx:
+    group_add: ['1000']
         condition: service_healthy
     restart: unless-stopped
     read_only: true

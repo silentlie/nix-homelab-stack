@@ -4,11 +4,13 @@ on:
     paths:
       - 'docker-compose/infra/**'
       - 'scripts/test-dns-controller.sh'
+      - 'scripts/test-filter-vault.sh'
       - '.github/workflows/dns-controller.yml'
   pull_request:
     paths:
       - 'docker-compose/infra/**'
       - 'scripts/test-dns-controller.sh'
+      - 'scripts/test-filter-vault.sh'
       - '.github/workflows/dns-controller.yml'
   workflow_dispatch:
 permissions:
@@ -20,3 +22,4 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: bash scripts/test-dns-controller.sh
+      - run: timeout 120 bash scripts/test-filter-vault.sh

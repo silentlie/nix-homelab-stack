@@ -1,0 +1,162 @@
+# LAN DNS controller
+
+The overlay adds `https://filter.home.arpa` to the existing infra Nginx at
+192.168.1.21. The ordinary Compose file leaves the portal off. The empty
+180-filter.conf reserves a mount point inside the read-only configuration.
+No public router, host port, DHCP, MAC or SSO integration is involved.
+Nginx overwrites the client address. Any device using an address inherits
+its settings. Restrict this to trusted clients on 192.168.1.0/24.
+
+The controller uses two internal Docker networks. Only Nginx shares
+filter-web with it. A private Nginx listener on that bridge terminates TLS
+for two Technitium API routes and forwards to the existing HTTP upstream.
+The bearer token travels on that internal HTTP hop. Restrict access to
+the homelab bridge and Docker daemon. Only central PostgreSQL shares
+filter-db with the controller. Its local bridge connection uses password
+authentication without TLS. Vault Agent renders a agent-owned env file.
+Docker administrators can read container environments.
+
+## Before change approval
+
+* In an isolated checkout run `bash scripts/test-dns-controller.sh` on a
+  disposable Linux Docker host with Compose v2.39.4 or newer, jq and
+  OpenSSL. This tests both Compose configurations, TLS with a mock
+  upstream, header replacement, private routes and LAN restrictions.
+  Run the [controller lab](https://github.com/silentlie/dns-controller)
+  separately for PostgreSQL, DNS answers and browser tests.
+* Check for route or Docker subnet conflicts with 172.31.255.248/29.
+  Check the existing Vault PKI nginx role allows filter.home.arpa and
+  that clients trust the root CA. Confirm the Infra VM is amd64.
+* Verify the image digest against the successful release workflow and
+  ensure the VM can pull the GHCR package. If private, provision a
+  read-only package credential. Preserve the previous digest and checkout.
+* Inspect Advanced Blocking. Require an enabled base group covering
+  each participating subnet, empty localEndPointGroupMap, no conflicting
+  host mappings and exclusive use of the dns-controller- group prefix.
+  Confirm real IPv4 identity at both Nginx and Technitium. DoH clients
+  whose requests appear to come from a shared proxy are unsuitable.
+* Obtain approval for a maintenance window. Joining the bridges can
+  recreate central PostgreSQL and Nginx and interrupt other applications.
+  Rehearse backups and restoration away from the live stack first.
+
+## Approved setup
+
+1. Export the full Advanced Blocking app configuration and the resolver
+   backup to encrypted off-host storage. Record DNS answers from two
+   clients for a mandatory block, an optional block and a positive lookup.
+   Preserve the base Compose configuration, Vault policy and KV versions.
+   Freeze other app configuration writers for the cutover.
+2. From `docker-compose/infra`, use the existing PostgreSQL administrator
+   session (`docker compose exec postgres psql -U postgres -d postgres`).
+   Create a dedicated owner with a random 64-character hex password from
+   your password manager. Use the interactive password prompt.
+
+   ```sql
+   CREATE ROLE dns_controller LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+   \password dns_controller
+   CREATE DATABASE dns_controller OWNER dns_controller;
+   REVOKE ALL ON DATABASE dns_controller FROM PUBLIC;
+   ```
+
+3. Create a dedicated Technitium token with Apps View only. In Vault
+   KV v2 path `kv/dns-controller/env` store four single-line strings
+   `db_password`, `token`, `ad_domains`, `tracking_domains`. Set both
+   domain strings to empty for the first stage. Do not insert quotes,
+   line breaks or shell expansions. Add the read permission in
+   `vault/primary/policies/filter.hcl` to the existing infra agent policy,
+   preserving its other grants and AppRole restrictions. Check that the
+   agent can issue the certificate and read the KV entry.
+4. Use the same Compose project as existing infra. Keep both files in
+   future infra operations while enabled. Store the verified 64 hex
+   characters after sha256 in DNS_CONTROLLER_DIGEST in the private
+   infra .env. Confirm the active agent runs as 100:1000 first. The empty file lets Compose parse before the initial
+   render. Run as the privileged infra operator.
+
+   ```bash
+   dc() { docker compose -f docker-compose.yml -f dns-controller.yml "$@"; }
+   install -d -o 100 -g 1000 -m 0700 vault/agent/file/filter
+   test -e vault/agent/file/filter/controller.env || install -o 100 -g 1000 -m 0600 /dev/null vault/agent/file/filter/controller.env
+   dc config --quiet
+   dc pull dns-controller
+   dc up -d --no-deps vault-agent
+   ```
+
+   Wait for nonempty `vault/agent/file/filter/controller.env` (0600),
+   `certs/filter.key` (group 1000, 0640), `certs/filter.crt` and
+   `certs/ca.crt` under the agent file directory. Verify the cert chain,
+   host name and key permissions. Check that the empty lists omitted
+   AD_DOMAINS and TRACKING_DOMAINS from the rendered file. Avoid printing
+   the file or unredacted Compose output. Confirm the disposable proxy
+   checks passed on this exact revision before cutover.
+
+   ```bash
+   dc up -d --no-deps --wait postgres
+   dc up -d --no-deps --wait nginx
+   dc exec nginx nginx -t
+   dc up -d --no-deps --wait dns-controller
+   dc exec nginx wget -S -O /dev/null http://dns-controller:8080/health/ready
+   ```
+
+   Require HTTP 204. Check other database clients, DoH and all existing
+   Nginx services after recreation. Refresh upstream IPs if needed.
+   Publish the internal A record only after checking the portal using
+   a temporary hosts entry from an approved test device.
+
+## Acceptance and monitoring
+
+Check HTTPS certificate trust, installation, offline recovery, and
+`/api/device` from two LAN clients. Send a forged X-Real-IP and verify
+each response still reports the actual source. Verify non-LAN denial.
+Readiness in this stage checks database and API access. Saves can still
+persist pending changes. Review those rows before enabling enforcement.
+
+After explicit approval for DNS writes, replace the token with a dedicated
+Apps View + Modify token and set ad_domains to the approved comma-separated
+list. Optionally set tracking_domains. Wait for Vault rendering, then run
+`dc up -d --no-deps --force-recreate --wait dns-controller`. Repeat this
+after secret rotation or CA replacement. A restart alone retains old env
+values. Verify readiness again. Confirm optional blocking affects only the
+selected client, test allow and custom block rules, pause, wait for actual
+expiry and check mandatory blocks throughout. Allow for DNS cache TTLs.
+Clear test settings and compare DNS and API readback with the baseline.
+
+Monitor container health, internal readiness, persistent pending or failed
+rows, certificate renewal, agent render failures, and DNS answers. Alert
+on repeated failures. Record the digest, test clients, timestamps, DNS
+results, and restore evidence privately. Never attach tokens or dumps.
+
+## Backup and recovery
+
+Before every upgrade, stop the controller to freeze reconciliation,
+export the current Advanced Blocking configuration and take a paired
+database backup. Run from the same shell with a private backup directory.
+
+```bash
+umask 077
+: "${BACKUP_DIR:?set a private backup directory}"
+dc stop dns-controller
+dc exec -T postgres pg_dump -U postgres -Fc dns_controller > "$BACKUP_DIR/controller.dump"
+dc exec -T postgres pg_restore --list < "$BACKUP_DIR/controller.dump" >/dev/null
+```
+
+Encrypt and copy the pair off-host. Test a full restore on disposable
+PostgreSQL with the owner role present and an empty owner-created database.
+Use `pg_restore --exit-on-error --no-owner -U dns_controller -d dns_controller`
+with the dump on standard input. Verify migrations, row counts, revisions,
+pause deadlines and DNS behavior with an isolated resolver.
+
+On unexpected changes stop the controller and revoke the write token.
+Disabling reconciliation leaves existing DNS overrides in place. Export
+the incident state and compare with the paired snapshot. Preserve newer
+admin edits. Restore only reviewed app configuration, then verify actual
+DNS answers from both clients. Restore the previous digest, configuration
+and matching database if migrations changed. Keep the failed database for
+diagnosis by renaming it before recreating an empty database. Start again
+with the view-only token and both lists empty. Recheck pending rows and
+expired pauses before allowing writes.
+
+For complete removal withdraw the A record, verify all managed groups
+and host mappings have been removed safely, then use `dc rm -sf dns-controller`.
+In the approved window run `docker compose -f docker-compose.yml up -d --no-deps --wait vault-agent postgres nginx`.
+Verify existing services, revoke obsolete grants and credentials and
+retain backups. Never run a stack-wide volume teardown.

@@ -38,6 +38,8 @@ docker compose -p "$net" -f docker-compose.yml -f dns-controller.yml config --fo
 mkdir certs
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=filter.home.arpa \
   -addext subjectAltName=DNS:filter.home.arpa -keyout certs/filter.key -out certs/filter.crt 2>/dev/null
+sudo chown 100:1000 certs/filter.key
+sudo chmod 0640 certs/filter.key
 echo 'upstream technitium-ui { server dns-controller:5380; }' > nginx/conf.d/010-upstreams.conf
 cat > mock.conf <<'EOF'
 server {
@@ -52,7 +54,7 @@ EOF
 docker network create --internal --subnet 172.31.255.248/29 "$net"
 docker run -d --name "$mock" --network "$net" --ip 172.31.255.251 --network-alias dns-controller \
   -v "$tmp/mock.conf:/etc/nginx/conf.d/default.conf:ro" nginx:alpine
-docker run -d --name "$proxy" --network "$net" --ip 172.31.255.250 --network-alias filter.home.arpa \
+docker run -d --group-add 1000 --cap-drop ALL --cap-add NET_BIND_SERVICE --cap-add CHOWN --cap-add SETUID --cap-add SETGID --name "$proxy" --network "$net" --ip 172.31.255.250 --network-alias filter.home.arpa \
   -v "$tmp/nginx/conf.d:/etc/nginx/conf.d:ro" -v "$tmp/snippets:/etc/nginx/snippets:ro" \
   -v "$tmp/dns-controller/portal.conf:/etc/nginx/conf.d/180-filter.conf:ro" \
   -v "$tmp/certs:/etc/nginx/certs:ro" nginx:alpine
