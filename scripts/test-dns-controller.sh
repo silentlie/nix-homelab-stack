@@ -53,7 +53,7 @@ docker network create --internal --subnet 172.31.255.248/29 "$net"
 docker run -d --name "$mock" --network "$net" --ip 172.31.255.251 --network-alias dns-controller \
   -v "$tmp/mock.conf:/etc/nginx/conf.d/default.conf:ro" nginx:alpine
 docker run -d --name "$proxy" --network "$net" --ip 172.31.255.250 --network-alias filter.home.arpa \
-  -v "$tmp/nginx/conf.d:/etc/nginx/conf.d:ro" -v "$tmp/nginx/snippets:/etc/nginx/snippets:ro" \
+  -v "$tmp/nginx/conf.d:/etc/nginx/conf.d:ro" -v "$tmp/snippets:/etc/nginx/snippets:ro" \
   -v "$tmp/dns-controller/portal.conf:/etc/nginx/conf.d/180-filter.conf:ro" \
   -v "$tmp/certs:/etc/nginx/certs:ro" nginx:alpine
 for i in {1..15}; do
