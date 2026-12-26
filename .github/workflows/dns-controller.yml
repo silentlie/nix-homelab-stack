@@ -1,0 +1,22 @@
+name: DNS controller integration
+on:
+  push:
+    paths:
+      - 'docker-compose/infra/**'
+      - 'scripts/test-dns-controller.sh'
+      - '.github/workflows/dns-controller.yml'
+  pull_request:
+    paths:
+      - 'docker-compose/infra/**'
+      - 'scripts/test-dns-controller.sh'
+      - '.github/workflows/dns-controller.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/test-dns-controller.sh

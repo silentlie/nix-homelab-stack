@@ -1,0 +1,67 @@
+# Explicit overlay only. See DNS-CONTROLLER.md before enabling.
+services:
+  nginx:
+    volumes:
+      - ./dns-controller/portal.conf:/etc/nginx/conf.d/180-filter.conf:ro
+    networks:
+      filter-web:
+        ipv4_address: 172.31.255.250
+        aliases: [filter.home.arpa]
+
+  postgres:
+    networks:
+      - filter-db
+
+  vault-agent:
+    # Compose replaces command rather than extending it.
+    command:
+      - vault
+      - agent
+      - -config=/vault/agent/config/agent.hcl
+      - -config=/vault/agent/config/nginx.hcl
+      - -config=/vault/agent/config/postgres.hcl
+      - -config=/vault/agent/config/authentik.hcl
+      - -config=/vault/agent/config/vaultwarden.hcl
+      - -config=/vault/agent/config/filter.hcl
+
+  dns-controller:
+    image: ghcr.io/silentlie/dns-controller@sha256:${DNS_CONTROLLER_DIGEST:?set the verified release digest without sha256 prefix}
+    platform: linux/amd64
+    env_file:
+      - path: ./vault/agent/file/filter/controller.env
+        format: raw
+    environment:
+      PORTAL_ORIGIN: https://filter.home.arpa
+      TRUSTED_PROXY: 172.31.255.250
+      TECHNITIUM_URL: https://filter.home.arpa:8443
+      SSL_CERT_FILE: /app/home-ca.pem
+    volumes:
+      - ./vault/agent/file/certs/ca.crt:/app/home-ca.pem:ro
+    networks:
+      filter-web:
+        ipv4_address: 172.31.255.251
+      filter-db: {}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nginx:
+        condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    pids_limit: 128
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  filter-web:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.255.248/29
+  filter-db: { internal: true }

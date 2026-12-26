@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Exercise only a temporary copy and isolated fixtures. No live env files.
+set -euo pipefail
+cd "$(dirname "$0")/../docker-compose/infra"
+tmp=$(mktemp -d)
+net="filter-test-$$"
+proxy="$net-proxy"
+mock="$net-mock"
+cleanup() {
+  docker rm -f "$proxy" "$mock" >/dev/null 2>&1 || true
+  docker network rm "$net" >/dev/null 2>&1 || true
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+cp docker-compose.yml dns-controller.yml "$tmp/"
+mkdir -p "$tmp/nginx/conf.d"
+cp nginx/conf.d/{000-map,180-filter}.conf "$tmp/nginx/conf.d/"
+cp -r nginx/snippets dns-controller "$tmp/"
+cd "$tmp"
+for service in authentik vaultwarden postgres filter; do
+  mkdir -p "vault/agent/file/$service"
+done
+touch vault/agent/file/{authentik/authentik,vaultwarden/vaultwarden,postgres/postgres,filter/controller}.env
+export DNS_CONTROLLER_DIGEST=$(printf 'a%.0s' {1..64})
+docker compose -p "$net" -f docker-compose.yml config --format json > base.json
+docker compose -p "$net" -f docker-compose.yml -f dns-controller.yml config --format json |
+  jq -e --slurpfile base base.json '
+    .services as $s | $base[0].services as $b |
+    ($b | has("dns-controller") | not) and
+    ($s["vault-agent"].command[:-1] == $b["vault-agent"].command) and
+    ($s.nginx.ports == $b.nginx.ports) and
+    ($s.technitium == $b.technitium) and
+    (($b.postgres.networks | keys) - ($s.postgres.networks | keys) == []) and
+    .networks["filter-web"].internal and .networks["filter-db"].internal and
+    ($s["dns-controller"] | .read_only and (.ports == null) and
+      (.networks | keys == ["filter-db","filter-web"]) and
+      (.environment.TRUSTED_PROXY == $s.nginx.networks["filter-web"].ipv4_address))'
+mkdir certs
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=filter.home.arpa \
+  -addext subjectAltName=DNS:filter.home.arpa -keyout certs/filter.key -out certs/filter.crt 2>/dev/null
+echo 'upstream technitium-ui { server dns-controller:5380; }' > nginx/conf.d/010-upstreams.conf
+cat > mock.conf <<'EOF'
+server {
+  listen 8080;
+  location / { return 200 "$http_x_real_ip"; }
+}
+server {
+  listen 5380;
+  location / { return 200 "$request_method $request_uri"; }
+}
+EOF
+docker network create --internal --subnet 172.31.255.248/29 "$net"
+docker run -d --name "$mock" --network "$net" --ip 172.31.255.251 --network-alias dns-controller \
+  -v "$tmp/mock.conf:/etc/nginx/conf.d/default.conf:ro" nginx:alpine
+docker run -d --name "$proxy" --network "$net" --ip 172.31.255.250 --network-alias filter.home.arpa \
+  -v "$tmp/nginx/conf.d:/etc/nginx/conf.d:ro" -v "$tmp/nginx/snippets:/etc/nginx/snippets:ro" \
+  -v "$tmp/dns-controller/portal.conf:/etc/nginx/conf.d/180-filter.conf:ro" \
+  -v "$tmp/certs:/etc/nginx/certs:ro" nginx:alpine
+for i in {1..15}; do
+  if docker exec "$proxy" wget --no-check-certificate -qO- --header='Host: filter.home.arpa' \
+    --header='X-Real-IP: 192.168.1.99' https://127.0.0.1/api/device | grep -Fx 127.0.0.1; then
+    break
+  fi
+  if (( i == 15 )); then docker logs "$proxy"; exit 1; fi
+  sleep 1
+done
+docker exec "$proxy" nginx -t
+# Probe from the controller network namespace with TLS verification.
+probe() {
+  docker run --rm --network "container:$mock" -v "$tmp/certs/filter.crt:/ca.pem:ro" \
+    curlimages/curl:8.12.1 --cacert /ca.pem --max-time 5 -sS "$@"
+}
+api=https://filter.home.arpa:8443/api/apps/config
+probe -f "$api/get?name=test" | grep -Fx 'GET /api/apps/config/get?name=test'
+probe -f -d config=test "$api/set" | grep -Fx 'POST /api/apps/config/set'
+[[ "$(probe -o /dev/null -w '%{http_code}' "$api/set")" == 403 ]]
+[[ "$(probe -o /dev/null -w '%{http_code}' "$api/other")" == 404 ]]
+[[ "$(probe -o /dev/null -w '%{http_code}' https://filter.home.arpa/api/device)" == 403 ]]
