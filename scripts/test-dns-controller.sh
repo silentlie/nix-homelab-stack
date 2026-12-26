@@ -21,6 +21,9 @@ for service in authentik vaultwarden postgres filter; do
   mkdir -p "vault/agent/file/$service"
 done
 touch vault/agent/file/{authentik/authentik,vaultwarden/vaultwarden,postgres/postgres,filter/controller}.env
+unset DNS_CONTROLLER_DIGEST
+docker compose -p "$net" -f docker-compose.yml -f dns-controller.yml config --images |
+  grep -Fx ghcr.io/silentlie/dns-controller@sha256:0f9c0d8b85308b55ec9dae41390c458955dcc2d01598137cbff7c0d5c08b99cb
 export DNS_CONTROLLER_DIGEST=$(printf 'a%.0s' {1..64})
 docker compose -p "$net" -f docker-compose.yml config --format json > base.json
 docker compose -p "$net" -f docker-compose.yml -f dns-controller.yml config --format json |

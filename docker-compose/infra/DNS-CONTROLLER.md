@@ -1,5 +1,7 @@
 # LAN DNS controller
 
+The overlay pins [v1.0.0](https://github.com/silentlie/dns-controller/actions/runs/52016332382) by digest. Override DNS_CONTROLLER_DIGEST only for a verified upgrade or rollback.
+
 The overlay adds `https://filter.home.arpa` to the existing infra Nginx at
 192.168.1.21. The ordinary Compose file leaves the portal off. The empty
 180-filter.conf reserves a mount point inside the read-only configuration.
@@ -67,7 +69,7 @@ Docker administrators can read container environments.
    preserving its other grants and AppRole restrictions. Check that the
    agent can issue the certificate and read the KV entry.
 4. Use the same Compose project as existing infra. Keep both files in
-   future infra operations while enabled. Store the verified 64 hex
+   future infra operations while enabled. For an override store the verified 64 hex
    characters after sha256 in DNS_CONTROLLER_DIGEST in the private
    infra .env. Confirm the active agent runs as 100:1000 first. The empty file lets Compose parse before the initial
    render. Run as the privileged infra operator.

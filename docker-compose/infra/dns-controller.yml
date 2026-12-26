@@ -26,7 +26,7 @@ services:
       - -config=/vault/agent/config/filter.hcl
 
   dns-controller:
-    image: ghcr.io/silentlie/dns-controller@sha256:${DNS_CONTROLLER_DIGEST:?set the verified release digest without sha256 prefix}
+    image: ghcr.io/silentlie/dns-controller@sha256:${DNS_CONTROLLER_DIGEST:-0f9c0d8b85308b55ec9dae41390c458955dcc2d01598137cbff7c0d5c08b99cb}
     platform: linux/amd64
     env_file:
       - path: ./vault/agent/file/filter/controller.env
