@@ -12,7 +12,7 @@ cleanup() {
   rm -rf "$tmp"
 }
 trap cleanup EXIT
-cp docker-compose.yml dns-controller.yml dns-controller-pilot.yml "$tmp/"
+cp docker-compose.yml dns-controller.yml dns-controller-pilot.yml dns-controller-lan.yml "$tmp/"
 mkdir -p "$tmp/nginx/conf.d"
 cp nginx/conf.d/{000-map,180-filter}.conf "$tmp/nginx/conf.d/"
 cp -r nginx/snippets dns-controller "$tmp/"
@@ -48,6 +48,12 @@ export DNS_PILOT_IPV4=192.168.1.110
   .environment.PILOT_IPV4=="192.168.1.110" and
   (.environment.AD_DOMAINS | split(",") | length)==3 and
   (.environment.TRACKING_DOMAINS | split(",") | length)==2'
+docker compose -p "$net" -f docker-compose.yml -f dns-controller.yml -f dns-controller-lan.yml config --format json |
+  jq -e '.services["dns-controller"] |
+    .image=="ghcr.io/silentlie/dns-controller@sha256:7b09b0a179d8a8d614d10089c8adae5b9b986f427bfc5ca3972339536fe31c57" and
+    (.environment | has("PILOT_IPV4") | not) and
+    .environment.AD_DOMAINS=="doubleclick.net,googlesyndication.com,googleadservices.com" and
+    .environment.TRACKING_DOMAINS=="google-analytics.com,app-measurement.com"'
 mkdir certs
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=filter.home.arpa \
   -addext subjectAltName=DNS:filter.home.arpa -keyout certs/filter.key -out certs/filter.crt 2>/dev/null

@@ -209,3 +209,27 @@ and restore the paired resolver state. Revoke Modify, remove the third
 Compose file from COMPOSE_FILE, unset DNS_PILOT_IPV4 and recreate only
 dns-controller. Confirm enforcement is false and the resolver has no stale
 managed mappings. Never change the pilot address before cleaning up the old one.
+
+## LAN self-service
+
+For all trusted LAN clients use the LAN overlay instead of the pilot.
+Keep the Vault domain fields empty. The overlay pins v1.1.0 and sets
+the same five starter domains as the pilot, without PILOT_IPV4.
+New addresses have no optional filtering until they save a choice.
+Review all existing rows before activation because saved preview choices
+also become effective. Check the resolver sees each actual IPv4.
+
+After backing up the database and Advanced Blocking config, set up
+an enabled base group for the LAN with no optional blocks or external
+feeds. Preserve mandatory rules. Grant the service Apps View and Modify.
+In the private infra .env set
+`COMPOSE_FILE=docker-compose.yml:dns-controller.yml:dns-controller-lan.yml`.
+Run plain `docker compose config --quiet`, then
+`docker compose up -d --no-deps --wait dns-controller`.
+Verify readiness, both categories, custom lists, pause and opt-out from
+two separate addresses. Test DNS answers as well as API readback.
+
+To revert, stop the worker, preserve the current state and remove only
+reviewed managed overrides or restore the paired configuration if still
+appropriate. Revoke Modify. Return COMPOSE_FILE to its two-file value
+and recreate the controller. Verify preview mode and the DNS baseline.
