@@ -54,7 +54,7 @@ docker compose -p "$net" -f docker-compose.yml -f dns-controller.yml -f dns-cont
     (.services.technitium.networks | has("homelab") and has("dns-lists")) and
     (.services["dns-feeds"] | .read_only and (.ports == null) and .networks["dns-lists"].ipv4_address=="10.203.254.242") and
     (.services["dns-controller"] |
-    .image=="ghcr.io/silentlie/dns-controller@sha256:7b09b0a179d8a8d614d10089c8adae5b9b986f427bfc5ca3972339536fe31c57" and
+    .image=="ghcr.io/silentlie/dns-controller@sha256:da2422a786b87bff161db0ec09cce6d187f016ce47b8ff476d98387987f77f2d" and
     (.environment | has("PILOT_IPV4") | not) and
     .environment.HAGEZI_BASE_URL=="http://10.203.254.242:8080")'
 mkdir certs
