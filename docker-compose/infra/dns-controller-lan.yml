@@ -1,7 +1,47 @@
-# Explicit third Compose file. Keep the Vault domain fields empty for LAN self-service.
+# LAN self-service. Leave the two legacy Vault domain fields empty.
 services:
+  technitium:
+    networks:
+      - dns-lists
   dns-controller:
     image: ghcr.io/silentlie/dns-controller@sha256:7b09b0a179d8a8d614d10089c8adae5b9b986f427bfc5ca3972339536fe31c57
     environment:
-      AD_DOMAINS: doubleclick.net,googlesyndication.com,googleadservices.com
-      TRACKING_DOMAINS: google-analytics.com,app-measurement.com
+      HAGEZI_BASE_URL: http://10.203.254.242:8080
+    depends_on:
+      dns-feeds:
+        condition: service_healthy
+  dns-feeds:
+    image: python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+    user: "65534:65534"
+    command: ["python", "-B", "-u", "/app/server.py"]
+    volumes:
+      - ./dns-feeds/server.py:/app/server.py:ro
+      - ./dns-feed-cache:/data
+    networks:
+      dns-lists:
+        ipv4_address: 10.203.254.242
+      dns-download: {}
+    healthcheck:
+      test: ["CMD", "python", "-B", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthy', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 180s
+    restart: unless-stopped
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    pids_limit: 32
+    mem_limit: 96m
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+networks:
+  dns-lists:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.203.254.240/29
+  dns-download: {}

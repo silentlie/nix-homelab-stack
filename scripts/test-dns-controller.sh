@@ -2,6 +2,7 @@
 # Exercise only a temporary copy and isolated fixtures. No live env files.
 set -euo pipefail
 cd "$(dirname "$0")/../docker-compose/infra"
+python3 -B -m unittest discover -s dns-feeds
 tmp=$(mktemp -d)
 net="filter-test-$$"
 proxy="$net-proxy"
@@ -49,11 +50,13 @@ export DNS_PILOT_IPV4=192.168.1.110
   (.environment.AD_DOMAINS | split(",") | length)==3 and
   (.environment.TRACKING_DOMAINS | split(",") | length)==2'
 docker compose -p "$net" -f docker-compose.yml -f dns-controller.yml -f dns-controller-lan.yml config --format json |
-  jq -e '.services["dns-controller"] |
+  jq -e '.networks["dns-lists"].internal and
+    (.services.technitium.networks | has("homelab") and has("dns-lists")) and
+    (.services["dns-feeds"] | .read_only and (.ports == null) and .networks["dns-lists"].ipv4_address=="10.203.254.242") and
+    (.services["dns-controller"] |
     .image=="ghcr.io/silentlie/dns-controller@sha256:7b09b0a179d8a8d614d10089c8adae5b9b986f427bfc5ca3972339536fe31c57" and
     (.environment | has("PILOT_IPV4") | not) and
-    .environment.AD_DOMAINS=="doubleclick.net,googlesyndication.com,googleadservices.com" and
-    .environment.TRACKING_DOMAINS=="google-analytics.com,app-measurement.com"'
+    .environment.HAGEZI_BASE_URL=="http://10.203.254.242:8080")'
 mkdir certs
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=filter.home.arpa \
   -addext subjectAltName=DNS:filter.home.arpa -keyout certs/filter.key -out certs/filter.crt 2>/dev/null

@@ -42,3 +42,5 @@ backup/
 
 # macOS cruft
 .DS_Store
+
+/docker-compose/infra/dns-feed-cache/
