@@ -22,7 +22,7 @@ vault secrets enable -path=kv kv-v2
 vault kv put kv/dns-controller/env db_password=testpass token=fixture ad_domains='' tracking_domains=''
 vault secrets enable -path=pki-int-srv pki
 vault write pki-int-srv/root/generate/internal common_name=Fixture ttl=240h >/dev/null
-vault write pki-int-srv/roles/nginx allow_any_name=true max_ttl=96h >/dev/null
+vault write pki-int-srv/roles/nginx allowed_domains=home.arpa allow_subdomains=true allow_any_name=false max_ttl=96h >/dev/null
 cat > "$tmp/fixture.hcl" <<'EOF'
 vault { address = "http://vault:8200" }
 auto_auth {
