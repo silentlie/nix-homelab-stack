@@ -4,12 +4,14 @@ on:
     paths:
       - 'docker-compose/infra/**'
       - 'scripts/test-dns-controller.sh'
+      - 'scripts/test-feed-load.sh'
       - 'scripts/test-filter-vault.sh'
       - '.github/workflows/dns-controller.yml'
   pull_request:
     paths:
       - 'docker-compose/infra/**'
       - 'scripts/test-dns-controller.sh'
+      - 'scripts/test-feed-load.sh'
       - 'scripts/test-filter-vault.sh'
       - '.github/workflows/dns-controller.yml'
   workflow_dispatch:

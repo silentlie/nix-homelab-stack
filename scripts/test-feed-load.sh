@@ -10,7 +10,7 @@ cleanup() {
   docker rm -fv "$server" "$net-cache" >/dev/null 2>&1 || true
   docker network rm "$net" >/dev/null || true
   sudo rm -f "$cache"/{pro,tif,nsfw,gambling}.{txt,part}
-  rmdir "$cache"
+  sudo rmdir "$cache"
 }
 trap cleanup EXIT
 docker network create "$net"

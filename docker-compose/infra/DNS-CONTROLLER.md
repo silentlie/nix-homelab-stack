@@ -213,8 +213,10 @@ managed mappings. Never change the pilot address before cleaning up the old one.
 ## LAN self-service
 
 For all trusted LAN clients use the LAN overlay instead of the pilot.
-Keep the Vault domain fields empty. The overlay pins v1.1.0 and sets
-the same five starter domains as the pilot, without PILOT_IPV4.
+Keep the Vault domain fields empty. The LAN overlay uses a local
+[HaGeZi mirror](dns-feeds/README.md) without PILOT_IPV4. Ads or tracking
+opt-ins from older versions select Pro. Three additional opt-ins select
+TIF, NSFW and Gambling. Category coverage overlaps.
 New addresses have no optional filtering until they save a choice.
 Review all existing rows before activation because saved preview choices
 also become effective. Check the resolver sees each actual IPv4.
@@ -224,12 +226,29 @@ an enabled base group for the LAN with no optional blocks or external
 feeds. Preserve mandatory rules. Grant the service Apps View and Modify.
 In the private infra .env set
 `COMPOSE_FILE=docker-compose.yml:dns-controller.yml:dns-controller-lan.yml`.
+Check for overlap with 10.203.254.240/29 and allow for list load and
+refresh memory. Run `bash scripts/test-feed-load.sh` from the repository
+on a separate disposable Docker host to estimate capacity. Keep off-host
+copies of the config, database dump and current Compose files.
 Run plain `docker compose config --quiet`, then
+`sudo install -d -o 65534 -g 65534 -m 0700 dns-feed-cache` and
+`docker compose up -d --wait --wait-timeout 300 dns-feeds`.
+On fresh installs start Technitium with the overlay. For an existing
+running resolver attach its additional internal network without a restart
+using `docker network connect infra_dns-lists technitium` if absent.
+Verify the project prefix first. The overlay declares the same membership
+for future recreations. Confirm HTTP 200 from the resolver network at
+`http://10.203.254.242:8080/healthy`. Then run
 `docker compose up -d --no-deps --wait dns-controller`.
-Verify readiness, both categories, custom lists, pause and opt-out from
+Verify readiness, all four categories, custom lists, pause and opt-out from
 two separate addresses. Test DNS answers as well as API readback.
+Technitium loads lists asynchronously and has its own refresh interval.
+Inspect /status and the resolver logs when investigating stale answers.
 
 To revert, stop the worker, preserve the current state and remove only
 reviewed managed overrides or restore the paired configuration if still
 appropriate. Revoke Modify. Return COMPOSE_FILE to its two-file value
-and recreate the controller. Verify preview mode and the DNS baseline.
+and recreate the controller. For a downgrade across migration 0004,
+restore the matching database backup before starting the previous binary.
+Disconnect the additional resolver network and stop the mirror only after
+removing feed references. Verify preview mode and the DNS baseline.
