@@ -1,0 +1,8 @@
+# Explicit third Compose file. Keep the Vault domain fields empty for this pilot.
+services:
+  dns-controller:
+    image: ghcr.io/silentlie/dns-controller@sha256:7b09b0a179d8a8d614d10089c8adae5b9b986f427bfc5ca3972339536fe31c57
+    environment:
+      PILOT_IPV4: ${DNS_PILOT_IPV4:?set a single verified private device IPv4}
+      AD_DOMAINS: doubleclick.net,googlesyndication.com,googleadservices.com
+      TRACKING_DOMAINS: google-analytics.com,app-measurement.com

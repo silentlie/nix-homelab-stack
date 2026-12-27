@@ -162,3 +162,50 @@ and host mappings have been removed safely, then use `dc rm -sf dns-controller`.
 In the approved window run `docker compose -f docker-compose.yml up -d --no-deps --wait vault-agent postgres nginx`.
 Verify existing services, revoke obsolete grants and credentials and
 retain backups. Never run a stack-wide volume teardown.
+
+## Single-device pilot
+
+Use the three-file configuration below only after approval. Keep the
+Vault domain fields empty so removing the pilot overlay returns to preview.
+The third file pins a pilot-aware image, independent of the base digest
+override. It supplies a small static starter list, with three ad domains and
+two analytics domains. It does not download feeds. Blocking affects entire
+domain subtrees and may break ad links or analytics-dependent features.
+Encrypted DNS, Private Relay and shared DNS forwarders may bypass the rule.
+
+1. Verify the IPv4 in the portal and resolver and confirm it is stable.
+   Any future holder of this address inherits the settings. Inventory
+   pending rows and existing managed groups. Stop older workers and back
+   up the database and Advanced Blocking configuration before enabling.
+2. Start from an enabled subnet group containing only the approved
+   administrator policy. For a new pilot use empty domain, regex and feed
+   arrays. Preserve any existing groups, mappings and mandatory protections.
+   Leave endpoint overrides empty. Grant the service account Apps View and
+   Modify only. This privilege covers other apps too, so keep the token
+   private and revert to View immediately after the pilot.
+3. In the private infra .env set DNS_PILOT_IPV4 to the verified IPv4
+   and COMPOSE_FILE=docker-compose.yml:dns-controller.yml:dns-controller-pilot.yml.
+   Use plain docker compose from this directory for the pilot. The earlier
+   two-file dc helper omits the pilot. Run the following without printing
+   rendered credentials.
+
+   ```bash
+   docker compose config --quiet
+   docker compose pull dns-controller
+   docker compose up -d --no-deps --wait dns-controller
+   docker compose exec nginx wget -S -O /dev/null http://dns-controller:8080/health/ready
+   ```
+
+4. Verify enforcement on the pilot and preview elsewhere. Select both
+   categories on the pilot. Expect its exact host mapping and group only.
+   Verify a fresh ad and analytics query on the device and an unrelated
+   positive control. Repeat from another LAN address and check for normal
+   responses. Verify pause, resume and removal before widening access.
+
+To stop, clear custom blocks and both categories while the worker is still
+active. Confirm the override is gone and compare to the saved configuration.
+For emergencies stop the worker first, review any concurrent admin edits
+and restore the paired resolver state. Revoke Modify, remove the third
+Compose file from COMPOSE_FILE, unset DNS_PILOT_IPV4 and recreate only
+dns-controller. Confirm enforcement is false and the resolver has no stale
+managed mappings. Never change the pilot address before cleaning up the old one.
