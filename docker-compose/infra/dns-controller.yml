@@ -6,7 +6,7 @@ services:
       - ./dns-controller/portal.conf:/etc/nginx/conf.d/180-filter.conf:ro
     networks:
       filter-web:
-        ipv4_address: 172.31.255.250
+        ipv4_address: 10.203.254.250
         aliases: [filter.home.arpa]
 
   postgres:
@@ -33,14 +33,14 @@ services:
         format: raw
     environment:
       PORTAL_ORIGIN: https://filter.home.arpa
-      TRUSTED_PROXY: 172.31.255.250
+      TRUSTED_PROXY: 10.203.254.250
       TECHNITIUM_URL: https://filter.home.arpa:8443
       SSL_CERT_FILE: /app/home-ca.pem
     volumes:
       - ./vault/agent/file/certs/ca.crt:/app/home-ca.pem:ro
     networks:
       filter-web:
-        ipv4_address: 172.31.255.251
+        ipv4_address: 10.203.254.251
       filter-db: {}
     depends_on:
       postgres:
@@ -64,5 +64,5 @@ networks:
     internal: true
     ipam:
       config:
-        - subnet: 172.31.255.248/29
+        - subnet: 10.203.254.248/29
   filter-db: { internal: true }

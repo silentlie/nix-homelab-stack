@@ -15,7 +15,7 @@ for two Technitium API routes and forwards to the existing HTTP upstream.
 The bearer token travels on that internal HTTP hop. Restrict access to
 the homelab bridge and Docker daemon. Only central PostgreSQL shares
 filter-db with the controller. Its local bridge connection uses password
-authentication without TLS. Vault Agent renders a agent-owned env file.
+authentication without TLS. Vault Agent renders an agent-owned env file.
 Docker administrators can read container environments.
 
 ## Before change approval
@@ -26,13 +26,13 @@ Docker administrators can read container environments.
   upstream, header replacement, private routes and LAN restrictions.
   Run the [controller lab](https://github.com/silentlie/dns-controller)
   separately for PostgreSQL, DNS answers and browser tests.
-* Check for route or Docker subnet conflicts with 172.31.255.248/29.
+* Check for route or Docker subnet conflicts with 10.203.254.248/29.
   Check the existing Vault PKI nginx role allows filter.home.arpa and
   that clients trust the root CA. Confirm the Infra VM is amd64.
 * Verify the image digest against the successful release workflow and
   ensure the VM can pull the GHCR package. If private, provision a
   read-only package credential. Preserve the previous digest and checkout.
-* Inspect Advanced Blocking. Require an enabled base group covering
+* Confirm Advanced Blocking is installed before configuring the view-only token. Stop if missing. Installation requires separate resolver change approval. Require an enabled base group covering
   each participating subnet, empty localEndPointGroupMap, no conflicting
   host mappings and exclusive use of the dns-controller- group prefix.
   Confirm real IPv4 identity at both Nginx and Technitium. DoH clients
@@ -49,7 +49,7 @@ Docker administrators can read container environments.
    Preserve the base Compose configuration, Vault policy and KV versions.
    Freeze other app configuration writers for the cutover.
 2. From `docker-compose/infra`, use the existing PostgreSQL administrator
-   session (`docker compose exec postgres psql -U postgres -d postgres`).
+   session (`docker compose exec -u postgres postgres psql -U postgres -d postgres`).
    Create a dedicated owner with a random 64-character hex password from
    your password manager. Use the interactive password prompt.
 
@@ -65,7 +65,7 @@ Docker administrators can read container environments.
    `db_password`, `token`, `ad_domains`, `tracking_domains`. Set both
    domain strings to empty for the first stage. Do not insert quotes,
    line breaks or shell expansions. Add the read permission in
-   `vault/primary/policies/filter.hcl` to the existing infra agent policy,
+   `vault/primary/policies/filter.hcl` to the existing infra agent policy (`infra-vault-agent`),
    preserving its other grants and AppRole restrictions. Check that the
    agent can issue the certificate and read the KV entry.
 4. Use the same Compose project as existing infra. Keep both files in
@@ -137,8 +137,8 @@ database backup. Run from the same shell with a private backup directory.
 umask 077
 : "${BACKUP_DIR:?set a private backup directory}"
 dc stop dns-controller
-dc exec -T postgres pg_dump -U postgres -Fc dns_controller > "$BACKUP_DIR/controller.dump"
-dc exec -T postgres pg_restore --list < "$BACKUP_DIR/controller.dump" >/dev/null
+dc exec -T -u postgres postgres pg_dump -U postgres -Fc dns_controller > "$BACKUP_DIR/controller.dump"
+dc exec -T -u postgres postgres pg_restore --list < "$BACKUP_DIR/controller.dump" >/dev/null
 ```
 
 Encrypt and copy the pair off-host. Test a full restore on disposable

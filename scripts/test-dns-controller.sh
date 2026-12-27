@@ -8,7 +8,7 @@ proxy="$net-proxy"
 mock="$net-mock"
 cleanup() {
   docker rm -f "$proxy" "$mock" >/dev/null 2>&1 || true
-  docker network rm "$net" >/dev/null 2>&1 || true
+  docker network rm "$net" "$net-egress" >/dev/null 2>&1 || true
   rm -rf "$tmp"
 }
 trap cleanup EXIT
@@ -54,10 +54,13 @@ server {
   location / { return 200 "$request_method $request_uri"; }
 }
 EOF
-docker network create --internal --subnet 172.31.255.248/29 "$net"
-docker run -d --name "$mock" --network "$net" --ip 172.31.255.251 --network-alias dns-controller \
+# Reserve the live Authentik range to catch conflicting bridge assignments.
+docker network create --internal --subnet 172.31.0.0/16 "$net-egress"
+subnet=$(docker compose -p "$net" -f docker-compose.yml -f dns-controller.yml config --format json | jq -er '.networks["filter-web"].ipam.config[0].subnet')
+docker network create --internal --subnet "$subnet" "$net"
+docker run -d --name "$mock" --network "$net" --ip 10.203.254.251 --network-alias dns-controller \
   -v "$tmp/mock.conf:/etc/nginx/conf.d/default.conf:ro" nginx:alpine
-docker run -d --group-add 1000 --cap-drop ALL --cap-add NET_BIND_SERVICE --cap-add CHOWN --cap-add SETUID --cap-add SETGID --name "$proxy" --network "$net" --ip 172.31.255.250 --network-alias filter.home.arpa \
+docker run -d --group-add 1000 --cap-drop ALL --cap-add NET_BIND_SERVICE --cap-add CHOWN --cap-add SETUID --cap-add SETGID --name "$proxy" --network "$net" --ip 10.203.254.250 --network-alias filter.home.arpa \
   -v "$tmp/nginx/conf.d:/etc/nginx/conf.d:ro" -v "$tmp/snippets:/etc/nginx/snippets:ro" \
   -v "$tmp/dns-controller/portal.conf:/etc/nginx/conf.d/180-filter.conf:ro" \
   -v "$tmp/certs:/etc/nginx/certs:ro" nginx:alpine
