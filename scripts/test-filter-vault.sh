@@ -19,7 +19,7 @@ docker run -d --name "$net" --network "$net" --network-alias vault \
 vault() { docker exec "$net" vault "$@"; }
 for i in {1..30}; do if vault status >/dev/null 2>&1; then break; fi; sleep 1; done
 vault secrets enable -path=kv kv-v2
-vault kv put kv/dns-controller/env db_password=testpass token=fixture ad_domains='' tracking_domains=''
+vault kv put kv/dns-controller/env db_password=testpass token=fixture ad_domains='' tracking_domains='' opnsense_key=testkey opnsense_secret=testsecret
 vault secrets enable -path=pki-int-srv pki
 vault write pki-int-srv/root/generate/internal common_name=Fixture ttl=240h >/dev/null
 vault write pki-int-srv/roles/nginx allowed_domains=home.arpa allow_subdomains=true allow_any_name=false max_ttl=96h >/dev/null
@@ -43,7 +43,7 @@ sudo grep -Fxq 'DATABASE_URL=postgresql://dns_controller:testpass@postgres:5432/
 sudo grep -Fxq 'TECHNITIUM_TOKEN=fixture' "$envfile"
 test "$(sudo grep -c DOMAINS "$envfile" || true)" = 0
 ! sudo grep -Eq '^(OPNSENSE_|VPN_ALIAS=)' "$envfile" || exit 1
-vault kv patch kv/dns-controller/env opnsense_key=testkey opnsense_secret=testsecret
+vault kv patch kv/dns-controller/env vpn_enabled=true
 docker run --rm --network "$net" --name "$net-agent" --user 100:1000 --entrypoint vault \
   -v "$tmp/file:/vault/file" -v "$tmp/fixture.hcl:/fixture.hcl:ro" \
   -v "$PWD/vault/agent:/vault/agent:ro" "$image" agent -config=/fixture.hcl -config=/vault/agent/config/filter.hcl
