@@ -49,13 +49,16 @@ export DNS_PILOT_IPV4=192.168.1.110
   .environment.PILOT_IPV4=="192.168.1.110" and
   (.environment.AD_DOMAINS | split(",") | length)==3 and
   (.environment.TRACKING_DOMAINS | split(",") | length)==2'
+export VPN_PILOT_IPV6=2001:db8::152
 docker compose -p "$net" -f docker-compose.yml -f dns-controller.yml -f dns-controller-lan.yml config --format json |
   jq -e '.networks["dns-lists"].internal and
     (.services.technitium.networks | has("homelab") and has("dns-lists")) and
     (.services["dns-feeds"] | .read_only and (.ports == null) and .networks["dns-lists"].ipv4_address=="10.203.254.242") and
     (.services["dns-controller"] |
-    .image=="ghcr.io/silentlie/dns-controller@sha256:ec81190eaaf76ee9e34a0fb1757d0bdebde326acf28f2e1f9fa0b55de4f11e79" and
+    .image=="ghcr.io/silentlie/dns-controller@sha256:51594d500367933bab34f1cfcc131366668b07c3135d40b67489db3523b02a94" and
     (.environment | has("PILOT_IPV4") | not) and
+    .environment.VPN_PILOT_IPV4=="192.168.1.152" and
+    .environment.VPN_PILOT_IPV6=="2001:db8::152" and
     .environment.HAGEZI_BASE_URL=="http://10.203.254.242:8080")'
 mkdir certs
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=filter.home.arpa \

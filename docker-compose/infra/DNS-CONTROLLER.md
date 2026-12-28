@@ -252,3 +252,22 @@ and recreate the controller. For a downgrade across migration 0004,
 restore the matching database backup before starting the previous binary.
 Disconnect the additional resolver network and stop the mirror only after
 removing feed references. Verify preview mode and the DNS baseline.
+
+## Vietnam VPN pilot
+
+The LAN overlay uses v1.3.2. Set VPN_PILOT_IPV6 in the private infra .env
+to the current global IPv6 address of 192.168.1.152 before loading the overlay.
+VPN_PILOT_IPV4 applies to VPN access only. Leave PILOT_IPV4 unset for LAN DNS.
+The hostname and IP of the approved VPN Gate relay must be verified before use.
+
+Vault Agent reads opnsense_key and opnsense_secret from kv/dns-controller/env
+and only renders them when vpn_enabled is the string "true". Recreate the
+controller after rendering. Disable the switch and check that VPN_CLIENTS
+is empty before disabling the flag or changing addresses. Existing states,
+additional IPv6 addresses and changing DHCP leases can bypass the policy.
+Check both address families whenever leases or prefixes change.
+
+On Infra the VPNVN client ignores server routes. LAN rules send VPN_CLIENTS
+outside CI_BLOCKED_NETWORKS through VPNVN_VPNV4, then block fallback and
+block IPv6 outside LAN net. Review those exclusions before changing the CI
+alias. Hybrid outbound NAT maps the alias to the VPNVN interface address.
