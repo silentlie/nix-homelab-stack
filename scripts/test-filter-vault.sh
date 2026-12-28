@@ -42,5 +42,14 @@ test "$(stat -c '%a' "$envfile")" = 600
 sudo grep -Fxq 'DATABASE_URL=postgresql://dns_controller:testpass@postgres:5432/dns_controller?sslmode=disable' "$envfile"
 sudo grep -Fxq 'TECHNITIUM_TOKEN=fixture' "$envfile"
 test "$(sudo grep -c DOMAINS "$envfile" || true)" = 0
+! sudo grep -Eq '^(OPNSENSE_|VPN_ALIAS=)' "$envfile" || exit 1
+vault kv patch kv/dns-controller/env opnsense_key=testkey opnsense_secret=testsecret
+docker run --rm --network "$net" --name "$net-agent" --user 100:1000 --entrypoint vault \
+  -v "$tmp/file:/vault/file" -v "$tmp/fixture.hcl:/fixture.hcl:ro" \
+  -v "$PWD/vault/agent:/vault/agent:ro" "$image" agent -config=/fixture.hcl -config=/vault/agent/config/filter.hcl
+sudo grep -Fxq 'OPNSENSE_URL=https://filter.home.arpa:8443' "$envfile"
+sudo grep -Fxq 'OPNSENSE_KEY=testkey' "$envfile"
+sudo grep -Fxq 'OPNSENSE_SECRET=testsecret' "$envfile"
+sudo grep -Fxq 'VPN_ALIAS=VPN_CLIENTS' "$envfile"
 test "$(stat -c '%g:%a' "$tmp/file/certs/filter.key")" = 1000:640
 openssl x509 -in "$tmp/file/certs/filter.crt" -checkhost filter.home.arpa -noout | grep 'does match'

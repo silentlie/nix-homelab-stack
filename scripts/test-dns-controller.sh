@@ -60,6 +60,7 @@ docker compose -p "$net" -f docker-compose.yml -f dns-controller.yml -f dns-cont
 mkdir certs
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=filter.home.arpa \
   -addext subjectAltName=DNS:filter.home.arpa -keyout certs/filter.key -out certs/filter.crt 2>/dev/null
+cp certs/filter.crt certs/ca.crt
 sudo chown 100:1000 certs/filter.key
 sudo chmod 0640 certs/filter.key
 echo 'upstream technitium-ui { server dns-controller:5380; }' > nginx/conf.d/010-upstreams.conf
@@ -102,4 +103,8 @@ probe -f "$api/get?name=test" | grep -Fx 'GET /api/apps/config/get?name=test'
 probe -f -d config=test "$api/set" | grep -Fx 'POST /api/apps/config/set'
 [[ "$(probe -o /dev/null -w '%{http_code}' "$api/set")" == 403 ]]
 [[ "$(probe -o /dev/null -w '%{http_code}' "$api/other")" == 404 ]]
+alias_api=https://filter.home.arpa:8443/api/firewall/alias_util
+[[ "$(probe -o /dev/null -w '%{http_code}' "$alias_api/add/VPN_CLIENTS")" == 405 ]]
+[[ "$(probe -o /dev/null -w '%{http_code}' "$alias_api/list/OTHER")" == 404 ]]
+[[ "$(probe -o /dev/null -w '%{http_code}' "$alias_api/flush/VPN_CLIENTS")" == 404 ]]
 [[ "$(probe -o /dev/null -w '%{http_code}' https://filter.home.arpa/api/device)" == 403 ]]
