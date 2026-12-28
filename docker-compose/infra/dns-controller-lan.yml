@@ -4,7 +4,7 @@ services:
     networks:
       - dns-lists
   dns-controller:
-    image: ghcr.io/silentlie/dns-controller@sha256:da2422a786b87bff161db0ec09cce6d187f016ce47b8ff476d98387987f77f2d
+    image: ghcr.io/silentlie/dns-controller@sha256:ec81190eaaf76ee9e34a0fb1757d0bdebde326acf28f2e1f9fa0b55de4f11e79
     environment:
       HAGEZI_BASE_URL: http://10.203.254.242:8080
     depends_on:
