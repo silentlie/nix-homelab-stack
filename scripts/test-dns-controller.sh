@@ -55,7 +55,7 @@ docker compose -p "$net" -f docker-compose.yml -f dns-controller.yml -f dns-cont
     (.services.technitium.networks | has("homelab") and has("dns-lists")) and
     (.services["dns-feeds"] | .read_only and (.ports == null) and .networks["dns-lists"].ipv4_address=="10.203.254.242") and
     (.services["dns-controller"] |
-    .image=="ghcr.io/silentlie/dns-controller@sha256:51594d500367933bab34f1cfcc131366668b07c3135d40b67489db3523b02a94" and
+    .image=="ghcr.io/silentlie/dns-controller@sha256:957a2a7b72ff0be800c8df7351d3bfab777e83b668757d84f943cc2d36ebe23c" and
     (.environment | has("PILOT_IPV4") | not) and
     .environment.VPN_PILOT_IPV4=="192.168.1.152" and
     .environment.VPN_PILOT_IPV6=="2001:db8::152" and

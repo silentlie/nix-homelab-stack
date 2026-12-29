@@ -255,7 +255,7 @@ removing feed references. Verify preview mode and the DNS baseline.
 
 ## Vietnam VPN pilot
 
-The LAN overlay uses v1.3.2. Set VPN_PILOT_IPV6 in the private infra .env
+The LAN overlay uses v1.3.3. Set VPN_PILOT_IPV6 in the private infra .env
 to the current global IPv6 address of 192.168.1.152 before loading the overlay.
 VPN_PILOT_IPV4 applies to VPN access only. Leave PILOT_IPV4 unset for LAN DNS.
 The hostname and IP of the approved VPN Gate relay must be verified before use.
