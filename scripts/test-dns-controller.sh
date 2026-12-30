@@ -110,4 +110,8 @@ alias_api=https://filter.home.arpa:8443/api/firewall/alias_util
 [[ "$(probe -o /dev/null -w '%{http_code}' "$alias_api/add/VPN_CLIENTS")" == 405 ]]
 [[ "$(probe -o /dev/null -w '%{http_code}' "$alias_api/list/OTHER")" == 404 ]]
 [[ "$(probe -o /dev/null -w '%{http_code}' "$alias_api/flush/VPN_CLIENTS")" == 404 ]]
+ovpn_api=https://filter.home.arpa:8443/api/openvpn
+[[ "$(probe -o /dev/null -w '%{http_code}' "$ovpn_api/instances/get/00000000-0000-0000-0000-000000000000")" == 404 ]]
+[[ "$(probe -o /dev/null -w '%{http_code}' "$ovpn_api/instances/set/eab8c531-4a36-4b4a-870a-91f5144359ec")" == 405 ]]
+[[ "$(probe -o /dev/null -w '%{http_code}' "$ovpn_api/service/reconfigure")" == 403 ]]
 [[ "$(probe -o /dev/null -w '%{http_code}' https://filter.home.arpa/api/device)" == 403 ]]
