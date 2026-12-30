@@ -2,7 +2,8 @@
 services:
   technitium:
     networks:
-      - dns-lists
+      dns-lists:
+        ipv4_address: 10.203.254.243
   dns-controller:
     image: ghcr.io/silentlie/dns-controller@sha256:957a2a7b72ff0be800c8df7351d3bfab777e83b668757d84f943cc2d36ebe23c
     environment:

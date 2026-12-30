@@ -1,44 +1,8 @@
-# Optional overlay adding the isolated vpn-feeds sidecar for VPN Gate discovery.
-# Keeps dns-controller off the public internet (same pattern as dns-feeds).
+# Optional overlay enabling direct VPN Gate discovery from dns-controller.
+# No separate vpn-feeds sidecar or internal static-IP bridge required.
 services:
   dns-controller:
     networks:
-      - vpn-lists
-    depends_on:
-      vpn-feeds:
-        condition: service_healthy
-  vpn-feeds:
-    image: python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
-    user: "65534:65534"
-    command: ["python", "-B", "-u", "/app/server.py"]
-    volumes:
-      - ./vpn-feeds/server.py:/app/server.py:ro
-      - ./vpn-feed-cache:/data
-    networks:
-      vpn-lists:
-        ipv4_address: 10.203.254.234
-      vpn-download: {}
-    healthcheck:
-      test: ["CMD", "python", "-B", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthy', timeout=3).read()"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 60s
-    restart: unless-stopped
-    read_only: true
-    security_opt: [no-new-privileges:true]
-    cap_drop: [ALL]
-    pids_limit: 32
-    mem_limit: 64m
-    logging:
-      driver: json-file
-      options:
-        max-size: "5m"
-        max-file: "2"
+      - vpn-download
 networks:
-  vpn-lists:
-    internal: true
-    ipam:
-      config:
-        - subnet: 10.203.254.232/29
   vpn-download: {}

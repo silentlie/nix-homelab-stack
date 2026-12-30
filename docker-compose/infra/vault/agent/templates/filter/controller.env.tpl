@@ -7,6 +7,5 @@ TECHNITIUM_TOKEN={{ .Data.data.token }}
 OPNSENSE_KEY={{ .Data.data.opnsense_key }}
 OPNSENSE_SECRET={{ .Data.data.opnsense_secret }}
 VPN_ALIAS=VPN_CLIENTS
-VPN_FEEDS_URL=http://10.203.254.234:8080
 VPN_SLOTS_JSON=[{"slot_id":"slot1","instance_uuid":"eab8c531-4a36-4b4a-870a-91f5144359ec","alias_name":"VPN_CLIENTS"},{"slot_id":"slot2","instance_uuid":"0c029fae-bd24-4465-bc56-17ec4ff511d9","alias_name":"VPN_SLOT_2_CLIENTS"},{"slot_id":"slot3","instance_uuid":"543cbe28-5e34-43a6-9ecd-11d1c5f2b734","alias_name":"VPN_SLOT_3_CLIENTS"}]
 {{ end }}{{ end }}
