@@ -271,3 +271,27 @@ On Infra the VPNVN client ignores server routes. LAN rules send VPN_CLIENTS
 outside CI_BLOCKED_NETWORKS through VPNVN_VPNV4, then block fallback and
 block IPv6 outside LAN net. Review those exclusions before changing the CI
 alias. Hybrid outbound NAT maps the alias to the VPNVN interface address.
+
+### Automatic recovery
+
+OPNsense runs [VPNVN_Egress](../../opnsense/vpnvn.monit.in) under Services →
+Monit, independently of the portal. Set the interval to 60 seconds and keep
+the 120-second startup delay. Create the VPNVN_Failed service test using the
+template condition and Start action. Create a Custom service using the quoted
+Path and Start commands, timeouts and test from the template. Replace
+`@INSTANCE_UUID@` with the UUID of the Vietnam client from the OpenVPN
+instance settings. Apply through the UI. Avoid editing generated monitrc files.
+
+The probe binds HTTPS to ovpnc1 even when the pilot is off. Either ipify or
+Cloudflare must see the expected IPv4. Only if both fail does the probe try
+ordinary internet access. Exit 0 means verified, 1 means the tunnel failed
+while ordinary internet worked, and 2 means inconclusive. Inspect the last
+exit value in Monit Status. Only three consecutive results of 1 trigger the
+Start command. It records the attempt under /var/run before requesting an
+instance restart, limiting repeated attempts to one per 15 minutes per boot.
+
+Disable VPNVN_Egress before maintenance or changing relays. Verify the new
+exit address, interface and UUID before resuming. Disable this service alone
+to roll back. Check OpenVPN Connection Status and Monit logs after recovery.
+The portal still reports alias membership. Run `sh scripts/test-vpnvn.sh`
+to test with simulated HTTPS responses and a harmless restart substitute.

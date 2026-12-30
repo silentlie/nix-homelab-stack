@@ -2,6 +2,8 @@ name: DNS controller integration
 on:
   push:
     paths:
+      - 'opnsense/vpnvn.monit.in'
+      - 'scripts/test-vpnvn.sh'
       - 'docker-compose/infra/**'
       - 'scripts/test-dns-controller.sh'
       - 'scripts/test-feed-load.sh'
@@ -9,6 +11,8 @@ on:
       - '.github/workflows/dns-controller.yml'
   pull_request:
     paths:
+      - 'opnsense/vpnvn.monit.in'
+      - 'scripts/test-vpnvn.sh'
       - 'docker-compose/infra/**'
       - 'scripts/test-dns-controller.sh'
       - 'scripts/test-feed-load.sh'
@@ -23,6 +27,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
+      - run: sh scripts/test-vpnvn.sh
       - run: bash scripts/test-dns-controller.sh
       - run: timeout 120 bash scripts/test-filter-vault.sh
   feed-load:
