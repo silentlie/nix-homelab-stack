@@ -35,7 +35,7 @@ services:
       PORTAL_ORIGIN: https://filter.home.arpa
       TRUSTED_PROXY: 10.203.254.250
       TECHNITIUM_URL: https://filter.home.arpa:8443
-      SSL_CERT_FILE: /app/home-ca.pem
+      HOME_CA_FILE: /app/home-ca.pem
     volumes:
       - ./vault/agent/file/certs/ca.crt:/app/home-ca.pem:ro
     networks:

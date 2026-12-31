@@ -1,12 +1,7 @@
 # Optional overlay enabling direct VPN Gate discovery from dns-controller.
-# Uses a combined CA bundle (Debian public CAs + homelab root CA) so both
-# internal filter.home.arpa:8443 and public www.vpngate.net verify cleanly.
+# Uses built-in public CAs by default; HOME_CA_FILE adds the homelab root CA on top.
 services:
   dns-controller:
-    environment:
-      SSL_CERT_FILE: /app/ca-bundle.pem
-    volumes:
-      - ./vault/agent/file/certs/ca-bundle.crt:/app/ca-bundle.pem:ro
     networks:
       - vpn-download
 networks:
