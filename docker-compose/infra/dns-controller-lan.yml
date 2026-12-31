@@ -8,8 +8,6 @@ services:
     image: ghcr.io/silentlie/dns-controller@sha256:4a4f80bc36454add4bb47954b26d68892ae93c82632d8e3e2d1eb8bf06176edc
     environment:
       HAGEZI_BASE_URL: http://10.203.254.242:8080
-      VPN_PILOT_IPV4: 192.168.1.152
-      VPN_PILOT_IPV6: ${VPN_PILOT_IPV6:?Set the pilot global IPv6 address in the private infra .env}
     depends_on:
       dns-feeds:
         condition: service_healthy
