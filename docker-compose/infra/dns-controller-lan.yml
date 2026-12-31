@@ -5,7 +5,7 @@ services:
       dns-lists:
         ipv4_address: 10.203.254.243
   dns-controller:
-    image: ghcr.io/silentlie/dns-controller@sha256:c3e5e6d00121a548f3bd61ef124cb1c9c15b1c4819eee5c2ad880b81cd443def
+    image: ghcr.io/silentlie/dns-controller@sha256:38c01440ccaa2040375e3f9a08a281d448eb911b393ebe8546f0b3b2aac08d16
     environment:
       HAGEZI_BASE_URL: http://10.203.254.242:8080
       VPN_PILOT_IPV4: 192.168.1.152
